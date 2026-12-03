@@ -2,29 +2,85 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.hashers import make_password
 from django.contrib import messages
-from django.db.models import Count, Q
+from django.core.paginator import Paginator
+from django.db.models import Case, CharField, Count, F, OuterRef, Q, Subquery, Value, When
 from django.utils import timezone
 from django.urls import reverse
+from urllib.parse import urlencode
 
 from ..models import Survey, SurveyCollaborator
 from ..models import ResponseAttachment
 from ..forms import SurveyForm
-from ..permissions import get_survey_access
+from ..permissions import SurveyAccess, get_survey_access
 from ..tokens import make_survey_token, parse_survey_token
 
 
 @login_required
 def survey_list(request):
+    search_query = request.GET.get('q', '').strip()[:200]
+    status_filter = request.GET.get('status', 'all')
+    status_labels = {
+        'draft': ('Nháp / Đã tắt', 'secondary'),
+        'scheduled': ('Chưa đến giờ mở', 'info'),
+        'expired': ('Đã hết hạn', 'secondary'),
+        'full': ('Đủ phản hồi', 'warning'),
+        'active': ('Đang nhận phản hồi', 'success'),
+    }
+    if status_filter not in {'all', *status_labels}:
+        status_filter = 'all'
+    sort_order = request.GET.get('sort', 'newest')
+    sort_fields = {
+        'newest': ('-created_at', '-pk'),
+        'oldest': ('created_at', 'pk'),
+        'title': ('title', '-pk'),
+        'responses': ('-response_count', '-pk'),
+    }
+    if sort_order not in sort_fields:
+        sort_order = 'newest'
+    memberships = SurveyCollaborator.objects.filter(user=request.user)
+    now = timezone.now()
     surveys = (
         Survey.objects.filter(is_deleted=False)
-        .filter(Q(creator=request.user) | Q(collaborators__user=request.user))
-        .distinct()
-        .annotate(response_count=Count('responses', distinct=True))
-        .order_by('-created_at')
+        .filter(Q(creator=request.user) | Q(pk__in=memberships.values('survey_id')))
+        .annotate(
+            response_count=Count('responses', distinct=True),
+            question_count=Count('questions', distinct=True),
+            collaborator_role=Subquery(
+                memberships.filter(survey_id=OuterRef('pk')).values('role')[:1]
+            ),
+        )
+        .annotate(management_status=Case(
+            When(is_active=False, then=Value('draft')),
+            When(starts_at__gt=now, then=Value('scheduled')),
+            When(expires_at__lt=now, then=Value('expired')),
+            When(max_responses__gt=0, response_count__gte=F('max_responses'), then=Value('full')),
+            default=Value('active'),
+            output_field=CharField(),
+        ))
     )
+    if search_query:
+        surveys = surveys.filter(Q(title__icontains=search_query) | Q(description__icontains=search_query))
+    if status_filter != 'all':
+        surveys = surveys.filter(management_status=status_filter)
+    paginator = Paginator(surveys.order_by(*sort_fields[sort_order]), 12)
+    page_obj = paginator.get_page(request.GET.get('page'))
+    for survey in page_obj.object_list:
+        survey.access = SurveyAccess(role=(
+            SurveyCollaborator.ROLE_OWNER if survey.creator_id == request.user.pk
+            else survey.collaborator_role
+        ))
+        survey.status_label, survey.status_badge = status_labels[survey.management_status]
 
     context = {
-        'surveys': surveys,
+        'surveys': page_obj.object_list,
+        'page_obj': page_obj,
+        'paginator': paginator,
+        'is_paginated': paginator.num_pages > 1,
+        'result_count': paginator.count,
+        'search_query': search_query,
+        'status_filter': status_filter,
+        'sort_order': sort_order,
+        'pagination_query': urlencode({'q': search_query, 'status': status_filter, 'sort': sort_order}),
     }
     return render(request, 'surveys/survey_management/survey_list.html', context)
 

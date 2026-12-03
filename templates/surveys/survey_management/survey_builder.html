@@ -2,9 +2,11 @@
 {% load static %}
 
 {% block title %}{{ survey.title }}{% endblock %}
+{% block body_class %}survey-builder-page{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'surveys/css/survey_detail_google_form.css' %}">
+<link rel="stylesheet" href="{% static 'surveys/css/survey_builder.css' %}">
 <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
 <style>
     .ql-editor {
@@ -186,16 +188,22 @@
 
     <div class="tab-content" id="surveyTabContent">
         <div class="tab-pane fade show active" id="questions-pane" role="tabpanel">
+            <div id="builder-save-panel" class="builder-save-panel">
+                <p id="builder-save-status" role="status" aria-live="polite" data-state="saved">Đã lưu tất cả thay đổi.</p>
+                <button type="button" id="builder-save-retry" class="btn btn-outline-primary" hidden>Thử lưu lại</button>
+                <p id="builder-operation-error" class="builder-operation-error" role="alert" hidden></p>
+            </div>
             <div id="questions-container" data-survey-id="{{ survey.pk }}">
         {% for question in questions %}
-        <div class="question-item" data-question-id="{{ question.id }}" data-order="{{ question.order }}">
+        <div class="question-item" data-question-id="{{ question.id }}" data-order="{{ question.order }}" data-question-type="{{ question.question_type }}" data-required="{{ question.is_required|yesno:'true,false' }}" data-subtitle="{{ question.subtitle|default:'' }}" data-media-url="{{ question.media_url|default:'' }}">
+            <div class="builder-initial-options" hidden>{{ question.options|json_script }}</div>
             <div class="question-header">
-                <i class="bi bi-grip-vertical drag-handle"></i>
+                <button type="button" class="btn-icon drag-handle" aria-label="Kéo để đổi thứ tự câu hỏi" title="Kéo để đổi thứ tự"><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>
                 <span class="question-number">{{ forloop.counter }}.</span>
                 <input type="text" class="question-text" value="{{ question.text }}" 
-                       data-question-id="{{ question.id }}" placeholder="Câu hỏi">
+                       data-question-id="{{ question.id }}" placeholder="Câu hỏi" aria-label="Nội dung câu {{ forloop.counter }}">
                 {% if question.question_type == 'text' or question.question_type == 'single' or question.question_type == 'multiple' or question.question_type == 'upload' %}
-                <select class="question-type-select" data-question-id="{{ question.id }}">
+                <select class="question-type-select" data-question-id="{{ question.id }}" aria-label="Loại câu {{ forloop.counter }}">
                     <optgroup label="Câu hỏi">
                         <option value="text" {% if question.question_type == 'text' %}selected{% endif %}>Tự luận</option>
                         <option value="single" {% if question.question_type == 'single' %}selected{% endif %}>Chọn một</option>
@@ -220,14 +228,14 @@
                         <input class="form-check-input required-toggle" type="checkbox" role="switch"
                                id="required_{{ question.id }}"
                                {% if question.is_required %}checked{% endif %}
-                               onchange="toggleRequired({{ question.id }}, this)">
+                               data-builder-action="required">
                         <label class="form-check-label small text-muted" for="required_{{ question.id }}">Bắt buộc</label>
                     </div>
                     {% endif %}
-                    <button class="btn-icon" onclick="duplicateQuestion({{ question.id }})" title="Nhân bản câu hỏi">
+                    <button type="button" class="btn-icon" data-builder-action="duplicate-question" title="Nhân bản câu hỏi" aria-label="Nhân bản câu hỏi">
                         <i class="bi bi-files"></i>
                     </button>
-                    <button class="btn-icon" onclick="deleteQuestion({{ question.id }})" title="Xóa">
+                    <button type="button" class="btn-icon" data-builder-action="delete-question" title="Xóa câu hỏi" aria-label="Xóa câu hỏi">
                         <i class="bi bi-trash"></i>
                     </button>
                 </div>
@@ -236,16 +244,16 @@
             {% if question.question_type == 'single' or question.question_type == 'multiple' %}
                 <div class="choices-container" data-question-id="{{ question.id }}">
                     {% for choice in question.options %}
-                    <div class="choice-item" data-choice-id="{{ forloop.counter0 }}">
+                    <div class="choice-item" data-choice-id="{{ forloop.counter0 }}" data-choice-index="{{ forloop.counter0 }}">
                         <i class="bi bi-{% if question.question_type == 'single' %}circle{% else %}square{% endif %}"></i>
                         <input type="text" class="choice-input" value="{{ choice }}" 
-                               placeholder="Lựa chọn" data-choice-id="{{ forloop.counter0 }}">
-                        <button class="btn-icon" onclick="deleteChoice({{ question.id }}, {{ forloop.counter0 }})">
+                               placeholder="Lựa chọn" data-choice-id="{{ forloop.counter0 }}" aria-label="Lựa chọn {{ forloop.counter }}">
+                        <button type="button" class="btn-icon" data-builder-action="delete-choice" aria-label="Xóa lựa chọn {{ forloop.counter }}">
                             <i class="bi bi-x"></i>
                         </button>
                     </div>
                     {% endfor %}
-                    <button class="btn btn-sm btn-link p-0 mt-2" onclick="addChoice({{ question.id }})">
+                    <button type="button" class="btn btn-sm btn-link p-0 mt-2" data-builder-action="add-choice">
                         <i class="bi bi-plus"></i> Thêm lựa chọn
                     </button>
                 </div>
@@ -484,7 +492,7 @@
                     <h4 class="mb-4">
                         <i class="bi bi-gear"></i> Cài đặt khảo sát
                     </h4>
-                    <form method="post" action="{% url 'surveys:survey_edit' survey.pk %}" enctype="multipart/form-data">
+                    <form id="builder-settings-form" method="post" action="{% url 'surveys:survey_edit' survey.pk %}" enctype="multipart/form-data">
                         {% csrf_token %}
                         <div class="mb-3">
                             <label for="id_title" class="form-label">Tiêu đề</label>
@@ -598,7 +606,7 @@
     {% endif %}
 </div>
 
-<div class="modal fade" id="addQuestionModal" tabindex="-1">
+<div class="modal fade" id="addQuestionModal" tabindex="-1" aria-labelledby="modal-title" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
@@ -606,8 +614,9 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
                 <div class="modal-body">
+                <div id="builder-add-error" class="builder-operation-error" role="alert" hidden></div>
                 <div class="mb-3">
-                    <label class="form-label" id="new-question-text-label">Nội dung câu hỏi</label>
+                    <label class="form-label" id="new-question-text-label" for="new-question-text">Nội dung câu hỏi</label>
                     <input type="text" class="form-control" id="new-question-text" placeholder="Nhập câu hỏi">
                 </div>
                 <div class="mb-3" id="question-type-container">
@@ -660,7 +669,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
-                <button type="button" class="btn btn-primary" onclick="saveNewQuestion()">Thêm</button>
+                <button type="button" class="btn btn-primary" id="builder-add-submit" onclick="saveNewQuestion()">Thêm</button>
             </div>
         </div>
     </div>
@@ -710,9 +719,6 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 
 // Biến lưu trữ Quill editor instance
-let subtitleQuillEditor = null;
-let currentModalType = null; // Lưu loại modal hiện tại
-let inlineSubtitleEditors = {}; // Lưu các editor inline cho mỗi câu hỏi
 
 // Chart data storage
 const chartInstances = {};
@@ -726,584 +732,6 @@ const chartData = {
     {% endif %}
     {% endfor %}
 };
-
-// Initialize Sortable for drag & drop
-{% if can_edit %}
-let sortable = Sortable.create(document.getElementById('questions-container'), {
-    handle: '.drag-handle',
-    animation: 150,
-    onEnd: function(evt) {
-        saveQuestionOrder();
-    }
-});
-{% endif %}
-
-// Initialize inline subtitle editors for existing questions
-function initInlineSubtitleEditors() {
-    document.querySelectorAll('.subtitle-editor-inline').forEach(editorDiv => {
-        const questionId = editorDiv.id.replace('subtitle-editor-', '');
-        
-        if (inlineSubtitleEditors[questionId]) {
-            return; // Already initialized
-        }
-        
-        const toolbarOptions = [
-            ['bold', 'italic', 'underline', 'strike'],
-            [{ 'list': 'ordered'}, { 'list': 'bullet' }],
-            ['link'],
-            ['clean']
-        ];
-        
-        const editor = new Quill(`#${editorDiv.id}`, {
-            theme: 'snow',
-            modules: {
-                toolbar: toolbarOptions
-            },
-            placeholder: 'Nhập mô tả...'
-        });
-        
-        inlineSubtitleEditors[questionId] = editor;
-        
-        // Auto-save on text change
-        let saveTimeout;
-        editor.on('text-change', function() {
-            clearTimeout(saveTimeout);
-            saveTimeout = setTimeout(() => {
-                const html = editor.root.innerHTML;
-                updateQuestion(questionId, {subtitle: html});
-            }, 1500);
-        });
-    });
-}
-
-// Initialize all editors on page load
-initInlineSubtitleEditors();
-
-// Auto-save question text
-document.querySelectorAll('.question-text').forEach(input => {
-    let timeout;
-    input.addEventListener('input', function() {
-        clearTimeout(timeout);
-        timeout = setTimeout(() => {
-            updateQuestion(input.dataset.questionId, {text: input.value});
-        }, 1000);
-    });
-});
-
-// Auto-save question type
-document.querySelectorAll('.question-type-select').forEach(select => {
-    select.addEventListener('change', function() {
-        const questionId = this.dataset.questionId;
-        const questionType = this.value;
-        updateQuestionType(questionId, questionType);
-    });
-});
-
-// Auto-save choice text
-document.querySelectorAll('.choice-input').forEach(input => {
-    let timeout;
-    input.addEventListener('input', function() {
-        clearTimeout(timeout);
-        timeout = setTimeout(() => {
-            updateChoice(input.dataset.choiceId, input.value);
-        }, 1000);
-    });
-});
-
-function attachChoiceFocus() {
-    document.querySelectorAll('.choice-item').forEach(item => {
-        if (item.dataset.focusBound) return;
-        const input = item.querySelector('.choice-input');
-        if (!input) return;
-        item.dataset.focusBound = '1';
-        item.addEventListener('click', function (evt) {
-            if (evt.target.closest('button')) return;
-            input.focus();
-            input.select();
-        });
-    });
-}
-attachChoiceFocus();
-
-function showAddQuestionForm(defaultType) {
-    const modal = new bootstrap.Modal(document.getElementById('addQuestionModal'));
-    const modalTitle = document.getElementById('modal-title');
-    const questionTypeContainer = document.getElementById('question-type-container');
-    const contentTypeContainer = document.getElementById('content-type-container');
-    const questionTypeSelect = document.getElementById('new-question-type');
-    const contentTypeSelect = document.getElementById('new-content-type');
-    const choicesBlock = document.getElementById('new-question-choices');
-    const subtitleBlock = document.getElementById('new-question-subtitle');
-    const mediaBlock = document.getElementById('new-question-media');
-    const imageFileBlock = document.getElementById('new-question-image-file');
-    const textLabel = document.getElementById('new-question-text-label');
-    const textInput = document.getElementById('new-question-text');
-    const subtitleLabel = document.getElementById('new-question-subtitle-label');
-    
-    // Reset tất cả các block
-    subtitleBlock.style.display = 'none';
-    mediaBlock.style.display = 'none';
-    imageFileBlock.style.display = 'none';
-    choicesBlock.style.display = 'none';
-    
-    // Reset input
-    textInput.value = '';
-
-    // Xác định loại và hiển thị UI tương ứng
-    if (defaultType === 'section') {
-        // Thêm Tiêu đề/Mô tả: ẩn cả 2 dropdown, hiển thị trực tiếp
-        currentModalType = 'section';
-        modalTitle.textContent = 'Thêm tiêu đề/mô tả';
-        questionTypeContainer.style.display = 'none';
-        contentTypeContainer.style.display = 'none';
-        subtitleBlock.style.display = 'block';
-        textLabel.textContent = 'Tiêu đề';
-        textInput.placeholder = 'Nhập tiêu đề';
-        subtitleLabel.textContent = 'Mô tả (không bắt buộc)';
-    } else if (defaultType === 'image') {
-        // Thêm hình ảnh
-        currentModalType = 'image';
-        modalTitle.textContent = 'Thêm hình ảnh';
-        questionTypeContainer.style.display = 'none';
-        contentTypeContainer.style.display = 'none';
-        subtitleBlock.style.display = 'block';
-        imageFileBlock.style.display = 'block';
-        textLabel.textContent = 'Tiêu đề';
-        textInput.placeholder = 'Nhập tiêu đề';
-        subtitleLabel.textContent = 'Mô tả/Phụ đề (không bắt buộc)';
-    } else if (defaultType === 'video') {
-        // Thêm video
-        currentModalType = 'video';
-        modalTitle.textContent = 'Thêm video';
-        questionTypeContainer.style.display = 'none';
-        contentTypeContainer.style.display = 'none';
-        subtitleBlock.style.display = 'block';
-        mediaBlock.style.display = 'block';
-        textLabel.textContent = 'Tiêu đề';
-        textInput.placeholder = 'Nhập tiêu đề';
-        subtitleLabel.textContent = 'Mô tả/Phụ đề (không bắt buộc)';
-    } else {
-        // Thêm câu hỏi: hiển thị dropdown loại câu hỏi
-        currentModalType = 'question';
-        modalTitle.textContent = 'Thêm câu hỏi mới';
-        questionTypeContainer.style.display = 'block';
-        contentTypeContainer.style.display = 'none';
-        questionTypeSelect.value = defaultType || 'single';
-        textLabel.textContent = 'Nội dung câu hỏi';
-        textInput.placeholder = 'Nhập câu hỏi';
-    }
-
-    const applyTypeUI = function(type) {
-        choicesBlock.style.display = (type === 'single' || type === 'multiple') ? 'block' : 'none';
-        
-        if (type === 'text') {
-            subtitleBlock.style.display = 'none';
-            mediaBlock.style.display = 'none';
-            imageFileBlock.style.display = 'none';
-        }
-
-        if (type === 'upload') {
-            // Upload question: no choices, no media link, no image file (that's for content block 'image')
-            subtitleBlock.style.display = 'none';
-            mediaBlock.style.display = 'none';
-            imageFileBlock.style.display = 'none';
-        }
-    };
-    
-    const getCurrentType = function() {
-        if (defaultType === 'section') return 'section';
-        if (defaultType === 'image') return 'image';
-        if (defaultType === 'video') return 'video';
-        if (questionTypeContainer.style.display !== 'none') {
-            return questionTypeSelect.value;
-        }
-        return 'single';
-    };
-    
-    // Chỉ apply khi là câu hỏi
-    if (!defaultType || !['section', 'image', 'video'].includes(defaultType)) {
-        applyTypeUI(getCurrentType());
-    }
-
-    questionTypeSelect.onchange = function() {
-        applyTypeUI(this.value);
-    };
-    
-    // Khởi tạo Quill editor cho mô tả/phụ đề
-    if (subtitleQuillEditor) {
-        subtitleQuillEditor.setText('');
-    } else {
-        const toolbarOptions = [
-            ['bold', 'italic', 'underline', 'strike'],
-            [{ 'list': 'ordered'}, { 'list': 'bullet' }],
-            ['link'],
-            ['clean']
-        ];
-        
-        subtitleQuillEditor = new Quill('#subtitle-editor', {
-            theme: 'snow',
-            modules: {
-                toolbar: toolbarOptions
-            },
-            placeholder: 'Nhập mô tả hoặc phụ đề...'
-        });
-    }
-    
-    modal.show();
-}
-
-function addNewChoiceInput() {
-    const container = document.getElementById('choices-list');
-    const count = container.children.length + 1;
-    const div = document.createElement('div');
-    div.className = 'input-group mb-2';
-    div.innerHTML = `
-        <input type="text" class="form-control choice-input-new" placeholder="Lựa chọn ${count}">
-        <button class="btn btn-outline-danger" type="button" onclick="this.parentElement.remove()">
-            <i class="bi bi-x"></i>
-        </button>
-    `;
-    container.appendChild(div);
-}
-
-function saveNewQuestion() {
-    const text = document.getElementById('new-question-text').value;
-    const questionTypeSelect = document.getElementById('new-question-type');
-    
-    // Xác định type dựa vào currentModalType
-    let type;
-    if (currentModalType === 'section') {
-        type = 'section';
-    } else if (currentModalType === 'image') {
-        type = 'image';
-    } else if (currentModalType === 'video') {
-        type = 'video';
-    } else {
-        type = questionTypeSelect.value;
-    }
-    
-    // Lấy HTML content từ Quill editor
-    let subtitle = '';
-    if (subtitleQuillEditor) {
-        const delta = subtitleQuillEditor.getContents();
-        if (delta.ops && delta.ops.length > 0) {
-            subtitle = subtitleQuillEditor.root.innerHTML;
-        }
-    }
-    
-    const mediaUrl = document.getElementById('new-question-media-link')?.value || '';
-    const imageInput = document.getElementById('new-question-image-input');
-    const imageFile = imageInput && imageInput.files.length ? imageInput.files[0] : null;
-    const choices = Array.from(document.querySelectorAll('.choice-input-new'))
-        .map(input => input.value.trim())
-        .filter(v => v);
-    
-    if (!text.trim()) {
-        if (currentModalType === 'section' || currentModalType === 'image' || currentModalType === 'video') {
-            alert('Vui lòng nhập tiêu đề');
-        } else {
-            alert('Vui lòng nhập nội dung câu hỏi');
-        }
-        return;
-    }
-    
-    fetch(`/api/survey/${surveyId}/question/add/`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': csrfToken
-        },
-        body: JSON.stringify({
-            text: text,
-            question_type: type,
-            choices: choices,
-            is_required: true,
-            subtitle: subtitle,
-            media_url: mediaUrl
-        })
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (!data.success) {
-            alert('Lỗi: ' + data.error);
-            return;
-        }
-
-        // Nếu là loại hình ảnh và có file, upload tiếp
-        if (type === 'image' && imageFile) {
-            const formData = new FormData();
-            formData.append('image', imageFile);
-            fetch(`/api/question/${data.question.id}/upload-image/`, {
-                method: 'POST',
-                headers: {
-                    'X-CSRFToken': csrfToken
-                },
-                body: formData
-            })
-            .then(res => res.json())
-            .then(imgData => {
-                if (!imgData.success) {
-                    alert('Upload ảnh lỗi: ' + (imgData.error || 'Không rõ'));
-                } else {
-                    location.reload();
-                }
-            })
-            .catch(() => alert('Không thể upload ảnh, vui lòng thử lại.'));
-        } else {
-            location.reload();
-        }
-    });
-}
-
-function updateQuestion(questionId, data) {
-    fetch(`/api/question/${questionId}/update/`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': csrfToken
-        },
-        body: JSON.stringify(data)
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (!data.success) {
-            console.error('Lỗi cập nhật:', data.error);
-        }
-    });
-}
-
-function updateQuestionType(questionId, type) {
-    const questionItem = document.querySelector(`[data-question-id="${questionId}"]`);
-    const choicesContainer = questionItem.querySelector('.choices-container');
-    
-    if (type !== 'single' && type !== 'multiple') {
-        if (choicesContainer) {
-            choicesContainer.remove();
-        }
-        updateQuestion(questionId, {question_type: type});
-    } else {
-        if (!choicesContainer) {
-            const container = document.createElement('div');
-            container.className = 'choices-container';
-            container.dataset.questionId = questionId;
-            container.innerHTML = `
-                <div class="choice-item">
-                    <i class="bi bi-${type === 'single' ? 'circle' : 'square'}"></i>
-                    <input type="text" class="choice-input" placeholder="Lựa chọn" data-choice-id="">
-                    <button class="btn-icon" onclick="deleteChoice('')">
-                        <i class="bi bi-x"></i>
-                    </button>
-                </div>
-                <button class="btn btn-sm btn-link p-0 mt-2" onclick="addChoice(${questionId})">
-                    <i class="bi bi-plus"></i> Thêm lựa chọn
-                </button>
-            `;
-            questionItem.appendChild(container);
-        }
-        updateQuestion(questionId, {question_type: type});
-    }
-}
-
-function addChoice(questionId) {
-    const choicesContainer = document.querySelector(`.choices-container[data-question-id="${questionId}"]`);
-    const questionType = document.querySelector(`.question-type-select[data-question-id="${questionId}"]`).value;
-    
-    fetch(`/api/question/${questionId}/choice/add/`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': csrfToken
-        },
-        body: JSON.stringify({text: ''})
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            const choiceItem = document.createElement('div');
-            choiceItem.className = 'choice-item';
-            choiceItem.dataset.choiceId = data.choice.index;
-            choiceItem.innerHTML = `
-                <i class="bi bi-${questionType === 'single' ? 'circle' : 'square'}"></i>
-                <input type="text" class="choice-input" value="${data.choice.text}" 
-                       placeholder="Lựa chọn" data-choice-id="${data.choice.index}">
-                ${surveyIsQuiz ? `
-                <button class="btn-icon correct-toggle" type="button" data-choice-index="${data.choice.index}"
-                        onclick="toggleCorrectAnswer(${questionId}, ${data.choice.index}, this)" title="Đáp án đúng">
-                    <i class="bi bi-star-fill"></i>
-                </button>` : ''}
-                <button class="btn-icon" onclick="deleteChoice(${questionId}, ${data.choice.index})">
-                    <i class="bi bi-x"></i>
-                </button>
-            `;
-            const addBtn = choicesContainer.querySelector('button');
-            choicesContainer.insertBefore(choiceItem, addBtn);
-            
-            // Auto-save for new input
-            const input = choiceItem.querySelector('.choice-input');
-            let timeout;
-            input.addEventListener('input', function() {
-                clearTimeout(timeout);
-                timeout = setTimeout(() => {
-                    updateChoice(this.dataset.choiceId, this.value);
-                }, 1000);
-            });
-        }
-    });
-}
-
-// Toggle correct answer for Quiz mode
-function toggleCorrectAnswer(questionId, choiceIndex, btn) {
-    if (!surveyIsQuiz) return;
-
-    btn.classList.toggle('text-warning');
-    const questionItem = btn.closest('.question-item');
-    const toggles = questionItem.querySelectorAll('.correct-toggle');
-    const correct = [];
-    toggles.forEach(el => {
-        if (el.classList.contains('text-warning')) {
-            const idx = parseInt(el.dataset.choiceIndex, 10);
-            if (!Number.isNaN(idx)) {
-                correct.push(idx);
-            }
-        }
-    });
-
-    updateQuestion(questionId, {correct_answers: correct});
-}
-
-function updateChoice(choiceId, text) {
-    if (!choiceId) return;
-    // Update choice via question update API
-    const choiceItem = document.querySelector(`[data-choice-id="${choiceId}"]`);
-    const questionId = choiceItem.closest('.question-item').dataset.questionId;
-    const choices = Array.from(choiceItem.closest('.choices-container').querySelectorAll('.choice-input'))
-        .map(input => ({id: input.dataset.choiceId, text: input.value}));
-    
-    // We'll update the whole question with all choices
-    const choicesData = choices.filter(c => c.id).map(c => c.text);
-    updateQuestion(questionId, {choices: choicesData});
-}
-
-function deleteChoice(questionId, choiceIndex) {
-    if (choiceIndex === undefined || choiceIndex === null) {
-        event.target.closest('.choice-item').remove();
-        return;
-    }
-    
-    if (confirm('Bạn có chắc muốn xóa lựa chọn này?')) {
-        fetch(`/api/choice/${questionId}/delete/`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': csrfToken
-            },
-            body: JSON.stringify({index: choiceIndex})
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                document.querySelector(`[data-choice-id="${choiceIndex}"]`).remove();
-            }
-        });
-    }
-}
-
-function deleteQuestion(questionId) {
-    if (confirm('Bạn có chắc muốn xóa câu hỏi này?')) {
-        fetch(`/api/question/${questionId}/delete/`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': csrfToken
-            }
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                document.querySelector(`[data-question-id="${questionId}"]`).remove();
-                updateQuestionNumbers();
-            }
-        });
-    }
-}
-
-function toggleRequired(questionId, checkboxEl) {
-    const isRequired = checkboxEl.checked;
-    updateQuestion(questionId, {is_required: isRequired});
-}
-
-function duplicateQuestion(questionId) {
-    const item = document.querySelector(`[data-question-id="${questionId}"]`);
-    if (!item) return;
-
-    const textInput = item.querySelector('.question-text');
-    const typeSelect = item.querySelector('.question-type-select');
-    const requiredToggle = item.querySelector('.required-toggle');
-
-    const text = textInput ? textInput.value : '';
-    const questionType = typeSelect ? typeSelect.value : 'text';
-    const isRequired = requiredToggle ? requiredToggle.checked : false;
-
-    let choices = [];
-    if (questionType === 'single' || questionType === 'multiple') {
-        choices = Array.from(item.querySelectorAll('.choice-input'))
-            .map(input => input.value.trim())
-            .filter(Boolean);
-    }
-
-    fetch(`/api/survey/${surveyId}/question/add/`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': csrfToken
-        },
-        body: JSON.stringify({
-            text: text || 'Bản sao câu hỏi',
-            question_type: questionType,
-            is_required: isRequired,
-            choices: choices,
-            order: document.querySelectorAll('.question-item').length + 1
-        })
-    })
-    .then(res => res.json())
-    .then(data => {
-        if (data.success) {
-            window.location.reload();
-        } else {
-            alert(data.error || 'Không thể nhân bản câu hỏi');
-        }
-    })
-    .catch(() => alert('Không thể kết nối server'));
-}
-
-function saveQuestionOrder() {
-    const items = Array.from(document.querySelectorAll('.question-item'));
-    const orders = items.map((item, index) => ({
-        id: parseInt(item.dataset.questionId),
-        order: index + 1
-    }));
-    
-    fetch(`/api/survey/${surveyId}/question/reorder/`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': csrfToken
-        },
-        body: JSON.stringify({orders: orders})
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            updateQuestionNumbers();
-        }
-    });
-}
-
-function updateQuestionNumbers() {
-    document.querySelectorAll('.question-number').forEach((el, index) => {
-        el.textContent = (index + 1) + '.';
-    });
-}
 
 // Animate progress bars on page load
 function animateProgressBars() {
@@ -1495,5 +923,6 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 </script>
+<script src="{% static 'surveys/js/survey_builder.js' %}"></script>
 {% endblock %}
 

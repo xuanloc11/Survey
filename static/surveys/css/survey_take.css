@@ -1,0 +1,174 @@
+/* Answer forms share the project's Bootstrap and light/glass theme. */
+.survey-take-page .main-container {
+    max-width: 56rem;
+    margin-inline: auto;
+    padding: 1rem;
+}
+
+.take-survey {
+    overflow-wrap: anywhere;
+}
+
+.take-survey,
+.take-survey * {
+    min-width: 0;
+}
+
+.take-survey.card,
+.take-survey .card {
+    transition: none;
+}
+
+.take-survey.card:hover,
+.take-survey .card:hover,
+.take-survey .btn:hover {
+    transform: none;
+}
+
+.take-survey-title {
+    font-size: clamp(1.5rem, 3vw, 2rem);
+    line-height: 1.4;
+}
+
+.take-question :is(h2, legend) {
+    line-height: 1.5;
+}
+
+.take-question .badge {
+    vertical-align: middle;
+    white-space: normal;
+}
+
+.take-survey :is(input, textarea) {
+    max-width: 100%;
+    font-size: 1rem;
+}
+
+.take-survey .btn {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    white-space: normal;
+}
+
+.take-survey .btn-primary {
+    background: var(--primary-dark);
+}
+
+.take-form-actions {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 0.75rem;
+}
+
+.take-question-content :is(img, video, iframe) {
+    max-width: 100%;
+}
+
+.take-question-content img,
+.take-question-content video {
+    height: auto;
+}
+
+.take-choice {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    margin-bottom: 0.5rem;
+    padding-left: 0;
+}
+
+.take-choice .form-check-input {
+    flex-shrink: 0;
+    float: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0.75rem 0 0;
+}
+
+.take-choice .form-check-label {
+    flex: 1;
+    min-height: 2.75rem;
+    padding-block: 0.5rem;
+    cursor: pointer;
+}
+
+.take-question-invalid {
+    border-color: var(--danger-color);
+    border-width: 0.125rem;
+}
+
+.take-field-errors {
+    padding-left: 1.25rem;
+}
+
+.take-error-summary a {
+    color: inherit;
+    font-weight: 600;
+    text-underline-offset: 0.2em;
+}
+
+.take-error-summary li + li {
+    margin-top: 0.5rem;
+}
+
+.take-survey :is(a, button, input, textarea):focus-visible,
+.take-survey [tabindex='-1']:focus {
+    outline: 0.1875rem solid var(--primary-dark);
+    outline-offset: 0.1875rem;
+}
+
+.take-question,
+.take-captcha,
+.take-error-summary {
+    scroll-margin-top: 6rem;
+}
+
+.take-captcha {
+    padding: 1rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.75rem;
+    background: var(--bg-light);
+}
+
+.take-captcha .cf-turnstile {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+}
+
+.take-state-icon {
+    font-size: 3rem;
+}
+
+@media (min-width: 576px) {
+    .survey-take-page .main-container {
+        padding: 1.5rem;
+    }
+
+    .take-form-actions {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .take-form-actions .btn {
+        width: auto;
+    }
+}
+
+@media (min-width: 992px) {
+    .survey-take-page .main-container {
+        padding: 2rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .take-survey .btn,
+    .take-survey .form-control {
+        transition: none;
+    }
+}

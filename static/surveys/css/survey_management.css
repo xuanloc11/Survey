@@ -1,0 +1,327 @@
+/* Survey management extends the shared Bootstrap and light/glass theme. */
+.survey-management-page .main-container {
+    padding: 1rem;
+}
+
+.survey-management,
+.survey-management * {
+    min-width: 0;
+}
+
+.survey-management {
+    overflow-wrap: anywhere;
+}
+
+.management-header {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    margin-bottom: 1.5rem;
+}
+
+.management-header h1 {
+    font-size: clamp(1.5rem, 3vw, 2rem);
+    margin-bottom: 0.5rem;
+}
+
+.management-header-actions,
+.management-filter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.management-header-actions .btn {
+    flex: 1 1 auto;
+}
+
+.survey-management .btn {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.625rem 1rem;
+    border-radius: 0.75rem;
+    white-space: normal;
+}
+
+.survey-management .btn-primary {
+    background: var(--primary-dark);
+}
+
+.survey-management .btn:hover {
+    transform: none;
+}
+
+.survey-management :is(a, button, input, select):focus-visible {
+    outline: 0.1875rem solid var(--primary-dark);
+    outline-offset: 0.1875rem;
+}
+
+.management-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: end;
+    gap: 1rem;
+    padding: 1rem;
+    margin-bottom: 1.25rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 1rem;
+    background: var(--bg-light);
+}
+
+.management-filters :is(input, select) {
+    min-height: 2.75rem;
+    width: 100%;
+    font-size: 1rem;
+}
+
+.management-filter-actions .btn {
+    flex: 1 1 auto;
+}
+
+.management-result-count {
+    margin-bottom: 1rem;
+}
+
+.management-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+}
+
+.management-survey.card {
+    margin: 0;
+    border: 1px solid var(--bs-border-color);
+    border-top: 0.25rem solid var(--primary-color);
+    border-radius: 1rem;
+    box-shadow: var(--shadow-soft);
+    transition: box-shadow 0.2s ease;
+}
+
+.management-survey.card:hover {
+    transform: none;
+    box-shadow: var(--shadow-soft);
+}
+
+.management-survey-body {
+    flex: 1;
+    padding: 1.25rem;
+}
+
+.management-survey-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.management-survey-badges .badge {
+    white-space: normal;
+    text-align: start;
+    line-height: 1.4;
+}
+
+.management-survey-title {
+    font-size: 1.25rem;
+    line-height: 1.4;
+    margin-bottom: 0.5rem;
+}
+
+.management-survey-title a {
+    color: var(--bs-body-color);
+    text-decoration: none;
+}
+
+.management-survey-title a:hover {
+    color: var(--primary-dark);
+    text-decoration: underline;
+}
+
+.management-survey-description {
+    margin-bottom: 1.25rem;
+}
+
+.management-survey-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.management-survey-stats > div {
+    display: flex;
+    flex-direction: column-reverse;
+    padding: 0.75rem;
+    border-radius: 0.75rem;
+    background: var(--bg-light);
+}
+
+.management-survey-stats dt {
+    color: var(--bs-secondary-color);
+    font-size: 0.875rem;
+    font-weight: 400;
+}
+
+.management-survey-stats dd {
+    margin-bottom: 0.25rem;
+    color: var(--primary-dark);
+    font-size: 1.5rem;
+    font-weight: 700;
+}
+
+.management-survey-date {
+    font-size: 0.875rem;
+}
+
+.management-survey-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    padding: 1rem 1.25rem;
+    border-top: 1px solid var(--bs-border-color);
+}
+
+.management-survey-actions .btn {
+    font-size: 0.875rem;
+    padding-inline: 0.5rem;
+}
+
+.management-survey-deleted.card {
+    border-top-color: var(--bs-secondary-color);
+}
+
+.management-restore-form {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.management-notice {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+}
+
+.management-notice > i {
+    flex-shrink: 0;
+}
+
+.management-empty {
+    display: grid;
+    justify-items: center;
+    gap: 0.75rem;
+    padding: 2.5rem 1rem;
+    border: 1px dashed var(--bs-border-color);
+    border-radius: 1rem;
+    text-align: center;
+}
+
+.management-empty-icon {
+    color: var(--primary-dark);
+    font-size: 2.5rem;
+}
+
+.management-empty h2 {
+    font-size: 1.5rem;
+    margin: 0;
+}
+
+.management-empty p {
+    max-width: 40rem;
+    margin: 0 0 0.5rem;
+}
+
+.management-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+}
+
+.management-page-number {
+    order: -1;
+    flex-basis: 100%;
+    text-align: center;
+}
+
+@media (min-width: 576px) {
+    .survey-management-page .main-container {
+        padding: 1.5rem;
+    }
+
+    .management-filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding: 1.25rem;
+    }
+
+    .management-filter-search,
+    .management-filter-actions {
+        grid-column: 1 / -1;
+    }
+
+    .management-filter-actions .btn {
+        flex: 0 1 auto;
+    }
+
+    .management-header-actions .btn {
+        flex: 0 1 auto;
+    }
+
+    .management-trash-filters {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .management-trash-filters > div {
+        grid-column: auto;
+    }
+
+    .management-page-number {
+        order: 0;
+        flex-basis: auto;
+    }
+}
+
+@media (min-width: 768px) {
+    .management-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 992px) {
+    .survey-management-page .main-container {
+        padding: 2.5rem;
+    }
+
+    .management-header {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: flex-start;
+    }
+
+    .management-header-actions {
+        justify-content: flex-end;
+        flex-shrink: 0;
+        max-width: 50%;
+    }
+
+    .management-filters {
+        grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+    }
+
+    .management-filter-search {
+        grid-column: auto;
+    }
+
+    .management-trash-filters {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .survey-management :is(.btn, .card) {
+        transition: none;
+    }
+}

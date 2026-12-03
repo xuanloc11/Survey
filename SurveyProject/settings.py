@@ -13,23 +13,25 @@ import os
 import dj_database_url
 from dotenv import load_dotenv
 from pathlib import Path
-from django.core.mail import send_mail
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 env_path = BASE_DIR / '.env'
-load_dotenv()
+load_dotenv(env_path)
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-)ydua-3i!9yro2ni1$!b7gl-gq^^)^o$6u6-9+^^s^jt0pkdta'
+SECRET_KEY = os.getenv(
+    'DJANGO_SECRET_KEY',
+    'django-insecure-)ydua-3i!9yro2ni1$!b7gl-gq^^)^o$6u6-9+^^s^jt0pkdta',
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.getenv('DJANGO_DEBUG', 'True').strip().lower() in {'true', '1', 'yes', 'on'}
 
-ALLOWED_HOSTS = ['*']
+ALLOWED_HOSTS = [host.strip() for host in os.getenv('DJANGO_ALLOWED_HOSTS', '*').split(',') if host.strip()]
 
 
 # Application definition
@@ -79,34 +81,38 @@ WSGI_APPLICATION = 'SurveyProject.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-# SQLite (Mặc định - cho development)
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'surveydb',           # Tên database bạn vừa tạo
-        'USER': 'postgres',            # Tên user PostgreSQL
-        'PASSWORD': '12345',   # Mật khẩu PostgreSQL
-        'HOST': 'localhost',
-        'PORT': '5432',
-    }
-}
+# PostgreSQL remains the default; SQLite is available for local development/tests.
+database_engine = os.getenv('DB_ENGINE', 'django.db.backends.postgresql').strip()
+if database_engine in {'sqlite', 'sqlite3'}:
+    database_engine = 'django.db.backends.sqlite3'
 
-if 'DATABASE_URL' in os.environ:
-    DATABASES['default'] = dj_database_url.config(
+if database_engine == 'django.db.backends.sqlite3':
+    database_name = os.getenv('DB_NAME') or 'db.sqlite3'
+    if database_name != ':memory:' and not database_name.startswith('file:'):
+        database_name = BASE_DIR / database_name
+    DATABASES = {'default': {'ENGINE': database_engine, 'NAME': database_name}}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': database_engine,
+            'NAME': os.getenv('DB_NAME', 'surveydb'),
+            'USER': os.getenv('DB_USER', 'postgres'),
+            'PASSWORD': os.getenv('DB_PASSWORD', ''),
+            'HOST': os.getenv('DB_HOST', 'localhost'),
+            'PORT': os.getenv('DB_PORT', '5432'),
+        }
+    }
+
+# A deployment DATABASE_URL takes precedence over individual DB_* variables.
+database_url = os.getenv('DATABASE_URL', '').strip()
+if database_url:
+    DATABASES['default'] = dj_database_url.parse(
+        database_url,
         conn_max_age=600,
         conn_health_checks=True,
-        ssl_require=True
     )
-# DATABASES = {
-#     'default': {
-#         'ENGINE': 'django.db.backends.postgresql',
-#         'NAME': 'survey_db',           # Tên database bạn vừa tạo
-#         'USER': 'survey_user',            # Tên user PostgreSQL
-#         'PASSWORD': 'z2Em4ihBzK5tiiJh',   # Mật khẩu PostgreSQL
-#         'HOST': 'localhost',
-#         'PORT': '5432',
-#     }
-# }
+    if DATABASES['default']['ENGINE'] == 'django.db.backends.postgresql':
+        DATABASES['default'].setdefault('OPTIONS', {}).setdefault('sslmode', 'require')
 
 
 # Password validation
@@ -179,6 +185,7 @@ SESSION_COOKIE_SAMESITE = 'Lax'
 SESSION_COOKIE_SECURE = False
 
 
+LOGIN_URL = 'surveys:login'
 LOGOUT_REDIRECT_URL = '/'
 
 # Cloudflare Turnstile Captcha

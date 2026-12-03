@@ -32,6 +32,12 @@ from .survey import (  # noqa: F401
     survey_delete,
 )
 
+# Deleted surveys (owner only)
+from .trash import (  # noqa: F401
+    survey_trash,
+    survey_restore,
+)
+
 # Collaborators / roles (owner only)
 from .collaborators import (  # noqa: F401
     survey_collaborators,

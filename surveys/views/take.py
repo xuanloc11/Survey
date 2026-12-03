@@ -1,5 +1,6 @@
 from uuid import uuid4
 from urllib.parse import quote
+import logging
 
 import requests
 
@@ -11,9 +12,80 @@ from django.conf import settings
 from django.urls import reverse
 from django.core import signing
 from django.core.mail import send_mail
+from django.db import transaction
 
+from ..forms import ResponseForm
 from ..models import Survey, Response, ResponseAttachment
 from .utils import get_client_ip
+
+
+logger = logging.getLogger(__name__)
+
+
+def _render_take_form(request, survey, questions, form, back_url, captcha_error=None):
+    for question in questions:
+        field_name = f'question_{question.pk}'
+        question.answer_field = form[field_name] if field_name in form.fields else None
+    return render(request, 'surveys/survey_management/survey_take.html', {
+        'survey': survey,
+        'questions': questions,
+        'response_form': form,
+        'need_password': False,
+        'back_url': back_url,
+        'captcha_error': captcha_error,
+        'uploads_cleared': bool(request.FILES),
+        'TURNSTILE_SITE_KEY': settings.CLOUDFLARE_TURNSTILE_SITE_KEY,
+    })
+
+
+def _save_survey_response(request, survey, form):
+    response_data = {}
+    pending_attachments = []
+    for question in form.questions:
+        answer = form.cleaned_data.get(f'question_{question.pk}')
+        if not answer:
+            continue
+        key = str(question.pk)
+        if question.question_type == 'text':
+            response_data[key] = answer
+        elif question.question_type == 'single':
+            response_data[key] = question.options[int(answer)]
+        elif question.question_type == 'multiple':
+            response_data[key] = [question.options[int(index)] for index in answer]
+        elif question.question_type == 'upload':
+            response_data[key] = answer.name
+            pending_attachments.append((question, answer))
+
+    attachments = []
+    try:
+        with transaction.atomic():
+            response = Response.objects.create(
+                survey=survey,
+                respondent=request.user if request.user.is_authenticated else None,
+                ip_address=get_client_ip(request),
+                response_data=response_data,
+            )
+            for question, uploaded in pending_attachments:
+                attachment = ResponseAttachment(
+                    response=response,
+                    question=question,
+                    file=uploaded,
+                    original_name=uploaded.name,
+                    content_type=uploaded.content_type or '',
+                )
+                # Track before saving: storage may succeed before a DB insert fails.
+                attachments.append(attachment)
+                attachment.save()
+        return response
+    except Exception:
+        # File storage does not roll back with the database transaction.
+        for attachment in attachments:
+            if attachment.file and attachment.file._committed:
+                try:
+                    attachment.file.delete(save=False)
+                except Exception:
+                    logger.exception('Could not clean up failed survey attachment')
+        raise
 
 
 def survey_take(request, pk):
@@ -159,173 +231,84 @@ def survey_take(request, pk):
                     messages.info(request, 'Bạn đã tham gia khảo sát này rồi từ thiết bị này!')
                     return redirect('surveys:survey_detail', pk=pk)
 
+    questions = list(survey.questions.order_by('order', 'pk'))
+    form = ResponseForm(
+        request.POST if request.method == 'POST' else None,
+        request.FILES if request.method == 'POST' else None,
+        survey=survey,
+        questions=questions,
+    )
+
     if request.method == 'POST':
+        form_valid = form.is_valid()
+        captcha_error = None
         if not request.user.is_authenticated:
             cf_response = request.POST.get('cf-turnstile-response')
-
             if not cf_response:
-                messages.error(request, 'Vui lòng hoàn thành xác minh captcha.')
-                questions = survey.questions.all()
-                return render(request, 'surveys/survey_management/survey_take.html', {
-                    'survey': survey,
-                    'questions': questions,
-                    'need_password': False,
-                    'back_url': back_url,
-                    'TURNSTILE_SITE_KEY': settings.CLOUDFLARE_TURNSTILE_SITE_KEY,
-                })
-
-            verify_url = 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
-            verify_data = {
-                'secret': settings.CLOUDFLARE_TURNSTILE_SECRET_KEY,
-                'response': cf_response,
-                'remoteip': get_client_ip(request)
-            }
-
-            try:
-                verify_result = requests.post(verify_url, data=verify_data, timeout=10).json()
-
-                if not verify_result.get('success'):
-                    messages.error(request, 'Xác minh captcha thất bại. Vui lòng thử lại.')
-                    questions = survey.questions.all()
-                    return render(request, 'surveys/survey_management/survey_take.html', {
-                        'survey': survey,
-                        'questions': questions,
-                        'need_password': False,
-                        'back_url': back_url,
-                        'TURNSTILE_SITE_KEY': settings.CLOUDFLARE_TURNSTILE_SITE_KEY,
-                    })
-            except requests.RequestException:
-                messages.error(request, 'Không thể xác minh captcha. Vui lòng thử lại sau.')
-                questions = survey.questions.all()
-                return render(request, 'surveys/survey_management/survey_take.html', {
-                    'survey': survey,
-                    'questions': questions,
-                    'need_password': False,
-                    'back_url': back_url,
-                    'TURNSTILE_SITE_KEY': settings.CLOUDFLARE_TURNSTILE_SITE_KEY,
-                })
-
-        errors = []
-        for question in survey.questions.all():
-            field_name = f'question_{question.id}'
-            if question.question_type not in ['text', 'single', 'multiple', 'upload']:
-                continue
-            if question.is_required:
-                if question.question_type == 'multiple':
-                    if field_name not in request.POST or not request.POST.getlist(field_name):
-                        errors.append(f'Vui lòng trả lời câu hỏi: {question.text}')
-                elif question.question_type == 'upload':
-                    if not request.FILES.get(field_name):
-                        errors.append(f'Vui lòng tải lên tệp cho câu hỏi: {question.text}')
-                else:
-                    if field_name not in request.POST or not request.POST.get(field_name):
-                        errors.append(f'Vui lòng trả lời câu hỏi: {question.text}')
-
-        if errors:
-            for error in errors:
-                messages.error(request, error)
-        else:
-            response_data = {}
-            pending_attachments = []  # list[(question, uploaded_file)]
-            for question in survey.questions.all():
-                field_name = f'question_{question.id}'
-
-                if question.question_type == 'text':
-                    text_answer = request.POST.get(field_name, '').strip()
-                    if text_answer:
-                        response_data[str(question.id)] = text_answer
-                elif question.question_type == 'single':
-                    selected_index = request.POST.get(field_name)
-                    if selected_index and question.options:
-                        try:
-                            index = int(selected_index)
-                            if 0 <= index < len(question.options):
-                                response_data[str(question.id)] = question.options[index]
-                        except (ValueError, IndexError):
-                            pass
-                elif question.question_type == 'multiple':
-                    selected_indices = request.POST.getlist(field_name)
-                    if selected_indices and question.options:
-                        selected_options = []
-                        for idx_str in selected_indices:
-                            try:
-                                index = int(idx_str)
-                                if 0 <= index < len(question.options):
-                                    selected_options.append(question.options[index])
-                            except (ValueError, IndexError):
-                                pass
-                        if selected_options:
-                            response_data[str(question.id)] = selected_options
-                elif question.question_type == 'upload':
-                    uploaded = request.FILES.get(field_name)
-                    if uploaded:
-                        # store something lightweight in JSON for backward compatibility (exports, admin)
-                        response_data[str(question.id)] = uploaded.name
-                        pending_attachments.append((question, uploaded))
-
-            response = Response.objects.create(
-                survey=survey,
-                respondent=request.user if request.user.is_authenticated else None,
-                ip_address=get_client_ip(request),
-                response_data=response_data
-            )
-
-            # Save uploaded attachments (one file per upload question)
-            for question, uploaded in pending_attachments:
-                ResponseAttachment.objects.update_or_create(
-                    response=response,
-                    question=question,
-                    defaults={
-                        "file": uploaded,
-                        "original_name": getattr(uploaded, "name", "") or "",
-                        "content_type": getattr(uploaded, "content_type", "") or "",
-                    },
-                )
-            request.session[done_session_key] = True
-            response_id_key = f'survey_response_{survey.id}'
-            request.session[response_id_key] = response.id
-
-            messages.success(request, 'Cảm ơn bạn đã tham gia khảo sát!')
-
-            if survey.allow_review_response:
-                return redirect('surveys:survey_review_response', response_id=response.id)
+                captcha_error = 'Vui lòng hoàn thành xác minh captcha.'
             else:
-                if survey.send_confirmation_email and request.user.is_authenticated and request.user.email:
-                    try:
-                        from django.template.loader import render_to_string
+                try:
+                    verify_result = requests.post(
+                        'https://challenges.cloudflare.com/turnstile/v0/siteverify',
+                        data={
+                            'secret': settings.CLOUDFLARE_TURNSTILE_SECRET_KEY,
+                            'response': cf_response,
+                            'remoteip': get_client_ip(request),
+                        },
+                        timeout=10,
+                    ).json()
+                    if not isinstance(verify_result, dict) or not verify_result.get('success'):
+                        captcha_error = 'Xác minh captcha thất bại. Vui lòng thử lại.'
+                except (requests.RequestException, ValueError):
+                    captcha_error = 'Không thể xác minh captcha. Vui lòng thử lại sau.'
 
-                        email_context = {
-                            'survey': survey,
-                            'user_email': request.user.email,
-                            'completion_time': timezone.now(),
-                        }
+        if not form_valid or captcha_error:
+            return _render_take_form(request, survey, questions, form, back_url, captcha_error)
 
-                        html_message = render_to_string('surveys/email/survey_confirmation.html', email_context)
+        try:
+            response = _save_survey_response(request, survey, form)
+        except Exception:
+            logger.exception('Could not save response for survey %s', survey.pk)
+            form.add_error(None, 'Không thể lưu phản hồi. Vui lòng thử lại; nếu có tệp đính kèm, hãy chọn lại tệp.')
+            return _render_take_form(request, survey, questions, form, back_url)
 
-                        send_mail(
-                            subject=f'Cảm ơn bạn đã tham gia: {survey.title}',
-                            message=f'Cảm ơn bạn đã hoàn thành khảo sát "{survey.title}". Câu trả lời của bạn đã được ghi nhận.',
-                            from_email=settings.DEFAULT_FROM_EMAIL,
-                            recipient_list=[request.user.email],
-                            html_message=html_message,
-                            fail_silently=True,
-                        )
-                    except Exception:
-                        pass
+        request.session[done_session_key] = True
+        response_id_key = f'survey_response_{survey.id}'
+        request.session[response_id_key] = response.id
 
-                    return redirect('surveys:survey_thankyou', pk=pk)
-                else:
-                    return redirect('surveys:survey_detail', pk=pk)
+        messages.success(request, 'Cảm ơn bạn đã tham gia khảo sát!')
 
-    questions = survey.questions.all()
+        if survey.allow_review_response:
+            return redirect('surveys:survey_review_response', response_id=response.id)
+        else:
+            if survey.send_confirmation_email and request.user.is_authenticated and request.user.email:
+                try:
+                    from django.template.loader import render_to_string
 
-    return render(request, 'surveys/survey_management/survey_take.html', {
-        'survey': survey,
-        'questions': questions,
-        'need_password': False,
-        'back_url': back_url,
-        'TURNSTILE_SITE_KEY': settings.CLOUDFLARE_TURNSTILE_SITE_KEY,
-    })
+                    email_context = {
+                        'survey': survey,
+                        'user_email': request.user.email,
+                        'completion_time': timezone.now(),
+                    }
+
+                    html_message = render_to_string('surveys/email/survey_confirmation.html', email_context)
+
+                    send_mail(
+                        subject=f'Cảm ơn bạn đã tham gia: {survey.title}',
+                        message=f'Cảm ơn bạn đã hoàn thành khảo sát "{survey.title}". Câu trả lời của bạn đã được ghi nhận.',
+                        from_email=settings.DEFAULT_FROM_EMAIL,
+                        recipient_list=[request.user.email],
+                        html_message=html_message,
+                        fail_silently=True,
+                    )
+                except Exception:
+                    pass
+
+                return redirect('surveys:survey_thankyou', pk=pk)
+            else:
+                return redirect('surveys:survey_detail', pk=pk)
+
+    return _render_take_form(request, survey, questions, form, back_url)
 
 
 def survey_take_token(request, token):

@@ -4,8 +4,13 @@ Hệ thống khảo sát xây dựng bằng **Python/Django**: tạo khảo sát
 
 ## Tính năng chính
 
-- **Quản lý khảo sát**: tạo/sửa/xóa, bật/tắt hoạt động, ảnh tiêu đề, thời gian bắt đầu/kết thúc.
+- **Quản lý khảo sát**: tạo/sửa/xóa mềm, bật/tắt hoạt động, ảnh tiêu đề, thời gian bắt đầu/kết thúc.
+- **Danh sách khảo sát**: tìm kiếm, lọc trạng thái và phân trang; thao tác hiển thị theo quyền.
+- **Thùng rác**: chủ khảo sát có thể khôi phục khảo sát đã xóa về trạng thái nháp, giữ nguyên câu hỏi và phản hồi.
 - **Câu hỏi**: text / single choice / multiple choice, bắt buộc/không bắt buộc, sắp xếp thứ tự.
+- **Soạn câu hỏi**: lưu tự động theo từng câu, hiển thị trạng thái và cho phép thử lại khi lỗi; lựa chọn được quản lý trong đúng câu hỏi.
+- **Gửi phản hồi**: kiểm tra câu bắt buộc và lựa chọn ở server, giữ nội dung đã nhập khi có lỗi, hiển thị lỗi tại từng câu hỏi.
+- **Tệp đính kèm**: ảnh/video theo MIME khai báo, tối đa 20 MiB/tệp; lưu phản hồi và tệp cùng giao dịch, dọn tệp đã lưu nếu giao dịch thất bại.
 - **Giới hạn truy cập**:
   - **Mật khẩu khảo sát** (hash bằng Django).
   - **Whitelist email** (yêu cầu đăng nhập bằng email có trong danh sách).
@@ -13,12 +18,12 @@ Hệ thống khảo sát xây dựng bằng **Python/Django**: tạo khảo sát
   - **Max responses** (đủ số lượng thì khóa).
 - **Chống spam**: Cloudflare Turnstile (áp dụng cho người dùng chưa đăng nhập).
 - **Xem lại phản hồi** (nếu bật) hoặc **gửi email xác nhận** (nếu bật).
-- **Báo cáo**: trang kết quả + export **CSV/Excel**.
+- **Báo cáo**: lọc theo ngày và tài khoản liên kết, phân trang từng phản hồi; thống kê và file **CSV/Excel** dùng chung bộ lọc.
 
 ## Tech stack
 
 - Python + Django 5.x
-- PostgreSQL (`psycopg2-binary`)
+- PostgreSQL (`psycopg2-binary`), hoặc SQLite cho phát triển cục bộ/kiểm thử
 - Export Excel: `openpyxl`
 - Captcha verify: `requests`
 
@@ -37,7 +42,7 @@ Hệ thống khảo sát xây dựng bằng **Python/Django**: tạo khảo sát
 ## Yêu cầu
 
 - Python 3.10+ (khuyến nghị)
-- PostgreSQL đã cài và có database
+- PostgreSQL đã cài và có database, hoặc dùng SQLite có sẵn trong Python
 
 ## Cài đặt & chạy dự án
 
@@ -51,7 +56,7 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-### 2) Cấu hình biến môi trường (email + captcha)
+### 2) Cấu hình biến môi trường
 
 Project đọc biến môi trường qua `python-dotenv`. Tạo file `.env` ở thư mục gốc:
 
@@ -59,17 +64,26 @@ Project đọc biến môi trường qua `python-dotenv`. Tạo file `.env` ở 
 copy env.example .env
 ```
 
-Sau đó chỉnh các biến trong `.env` (xem file `env.example`).
+Sau đó chỉnh các biến trong `.env` (hai file `env.example` và `.env.example` có cùng nội dung).
+`DJANGO_SECRET_KEY`, `DJANGO_DEBUG` và `DJANGO_ALLOWED_HOSTS` được đọc trực tiếp từ môi trường hoặc `.env`.
+Khi triển khai, đặt khóa bí mật riêng, `DJANGO_DEBUG=False` và danh sách hostname phù hợp.
 
 ### 3) Cấu hình database
 
-Hiện tại `SurveyProject/settings.py` đang cấu hình **PostgreSQL** trực tiếp trong `DATABASES`.
+Mặc định dùng **PostgreSQL**. Tạo database `surveydb` và đặt `DB_ENGINE`, `DB_NAME`, `DB_USER`,
+`DB_PASSWORD`, `DB_HOST`, `DB_PORT` trong `.env`; không cần sửa mã nguồn.
 
-- Tạo database (ví dụ: `surveydb`)
-- Chỉnh lại các giá trị trong `SurveyProject/settings.py`:
-  - `NAME`, `USER`, `PASSWORD`, `HOST`, `PORT`
+Để chạy nhanh bằng **SQLite**, thay hai biến trong `.env`:
 
-> Gợi ý: Nếu bạn muốn “chuẩn production”, có thể refactor để đọc các thông số DB từ `.env`.
+```dotenv
+DB_ENGINE=django.db.backends.sqlite3
+DB_NAME=db.sqlite3
+```
+
+Đường dẫn SQLite tương đối được tính từ thư mục gốc dự án. Có thể dùng `DB_ENGINE=sqlite3`
+làm tên viết tắt. Nếu `DATABASE_URL` có giá trị, URL này được ưu tiên hơn mọi biến `DB_*`;
+URL PostgreSQL mặc định bật SSL, URL SQLite không nhận tùy chọn SSL. Xóa giá trị `DATABASE_URL`
+nếu muốn chuyển sang cấu hình cục bộ.
 
 ### 4) Migrate database + tạo admin
 
@@ -94,6 +108,51 @@ python manage.py runserver
 3. Xuất bản survey (bật active) → copy link chia sẻ
 4. Người dùng vào link → nhập mật khẩu (nếu có) → làm khảo sát
 5. Chủ survey xem **results** hoặc export CSV/Excel
+6. Vào **Khảo sát của tôi** để tìm/lọc khảo sát; khảo sát đã xóa nằm trong **Thùng rác** của chủ khảo sát
+7. Khôi phục khảo sát về **nháp**, kiểm tra nội dung rồi xuất bản lại khi sẵn sàng
+
+## Kiểm thử
+
+Chạy kiểm thử bằng SQLite trong bộ nhớ để không tác động đến database đang dùng
+(Windows PowerShell, sau khi kích hoạt `.venv`):
+
+```powershell
+$env:DATABASE_URL = ''
+$env:DB_ENGINE = 'sqlite3'
+$env:DB_NAME = ':memory:'
+python manage.py check
+python manage.py test
+```
+
+Các biến trên chỉ áp dụng cho phiên terminal hiện tại. Xóa chúng hoặc mở terminal mới
+để dùng lại cấu hình `.env`.
+
+Kiểm thử bao phủ danh sách/thùng rác, kiểm tra câu trả lời, captcha giả lập, rollback
+khi lưu tệp thất bại, quyền xem kết quả và bộ lọc/xuất dữ liệu theo múi giờ. Sau lỗi gửi,
+người trả lời cần chọn lại tệp đính kèm vì trình duyệt
+không khôi phục nội dung của trường tải tệp.
+
+## Xem và xuất kết quả
+
+- Bộ lọc ngày bao gồm cả ngày bắt đầu và kết thúc, theo múi giờ của ứng dụng.
+- Nhóm người trả lời dựa trên tài khoản liên kết hiện tại. Phản hồi của tài khoản đã xóa thuộc nhóm **Không gắn tài khoản**.
+- Danh sách hiển thị 12 phản hồi mỗi trang; thống kê và file xuất gồm tất cả phản hồi khớp bộ lọc.
+- File xuất chỉ có các câu hỏi nhận câu trả lời, bỏ qua khối tiêu đề/mô tả/hình ảnh/video.
+- CSV có một BOM UTF-8; nội dung có thể bị bảng tính hiểu là công thức được thêm dấu nháy đơn. Excel lưu tiêu đề và câu trả lời dưới dạng văn bản.
+
+## Lưu nội dung khi soạn khảo sát
+
+Trình soạn hiển thị nội dung đang chờ lưu, đang lưu hoặc đã lưu. Nếu mất kết nối hay
+server từ chối nội dung, câu trả lời đang soạn vẫn ở trên trang; kiểm tra lỗi và chọn
+thử lại. Trình duyệt cảnh báo khi rời trang có thay đổi chưa lưu. Thao tác xuất bản
+và lưu nháp chờ lưu nội dung câu hỏi thành công trước khi tiếp tục.
+
+API kiểm tra JSON và kiểu dữ liệu trước khi ghi. Sắp xếp yêu cầu đủ danh sách câu hỏi
+với thứ tự liên tiếp; toàn bộ thay đổi được ghi trong cùng giao dịch. Trình soạn gắn
+UUID `request_id` vào mỗi lần thêm/nhân bản câu hỏi; thử lại cùng nội dung và mã thao tác
+trả về đúng câu hỏi đã tạo. API trả HTTP 409 nếu mã đã dùng với nội dung khác hoặc
+câu hỏi đã bị xóa. Chạy `python manage.py migrate` để tạo bảng lưu mã thao tác trước
+khi dùng phiên bản này.
 
 ## Ghi chú cấu hình
 

@@ -22,18 +22,18 @@
     <!-- Navigation -->
     {% if builder_mode %}
     <!-- Header kiểu Google Forms khi đang chỉnh sửa khảo sát -->
-    <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom shadow-sm sticky-top" style="top: 0; z-index: 1030;">
-        <div class="container-fluid px-4">
-            <div class="d-flex align-items-center flex-grow-1">
+    <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom shadow-sm sticky-top builder-navbar" style="top: 0; z-index: 1030;">
+        <div class="container-fluid px-4 builder-navbar-inner">
+            <div class="d-flex align-items-center flex-grow-1 builder-navbar-brand">
                 <a class="navbar-brand d-flex align-items-center me-3" href="{% url 'surveys:home' %}">
                     <i class="bi bi-clipboard-data me-2"></i>
                     <span class="fw-semibold">Survey</span>
                 </a>
             </div>
-            <ul class="navbar-nav ms-auto align-items-center">
+            <ul class="navbar-nav ms-auto align-items-center builder-navbar-menu">
                 {% if survey %}
-                <li class="nav-item me-3 d-none d-md-block">
-                    <div class="d-flex align-items-center gap-2">
+                <li class="nav-item me-3 builder-navbar-actions">
+                    <div class="d-flex align-items-center gap-2 builder-navbar-action-buttons">
                         <a href="{% url 'surveys:survey_take' survey.pk %}" class="btn btn-sm btn-outline-secondary">
                             <i class="bi bi-eye"></i> Xem trước
                         </a>
@@ -44,7 +44,7 @@
                 </li>
                 {% endif %}
                 {% if user.is_authenticated %}
-                <li class="nav-item dropdown">
+                <li class="nav-item dropdown builder-navbar-user">
                     <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown">
                         <i class="bi bi-person-circle"></i> {{ user.username }}
                     </a>
@@ -347,11 +347,32 @@
             });
         }
 
-        publishBtn.addEventListener('click', function () {
+        async function flushBuilderChanges(button) {
+            const saved = !window.SurveyBuilder || await window.SurveyBuilder.flushAll();
+            const footer = button.closest('.modal-footer');
+            let error = footer?.querySelector('.builder-publish-error');
+            if (!saved && footer) {
+                if (!error) {
+                    error = document.createElement('p');
+                    error.className = 'builder-publish-error text-danger w-100 mb-2';
+                    error.setAttribute('role', 'alert');
+                    footer.prepend(error);
+                }
+                error.textContent = 'Chưa lưu được nội dung câu hỏi. Hãy đóng hộp thoại, kiểm tra lỗi rồi thử lại.';
+            } else if (error) error.remove();
+            return saved;
+        }
+
+        publishBtn.addEventListener('click', async function () {
             const isActive = publishToggle ? publishToggle.checked : true;
             publishBtn.disabled = true;
             const originalText = publishBtn.innerHTML;
             publishBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Đang cập nhật';
+            if (!await flushBuilderChanges(publishBtn)) {
+                publishBtn.disabled = false;
+                publishBtn.innerHTML = originalText;
+                return;
+            }
             fetch(`/api/survey/${surveyId}/publish/`, {
                 method: 'POST',
                 headers: {
@@ -362,7 +383,7 @@
                 body: JSON.stringify({is_active: isActive})
             })
             .then(res => res.json())
-            .then(data => {
+            .then(async data => {
                 publishBtn.disabled = false;
                 publishBtn.innerHTML = originalText;
                 if (data.success) {
@@ -376,7 +397,11 @@
                         }
                         publishBtn.innerHTML = '<i class="bi bi-check-circle"></i> Đã xuất bản';
                         publishBtn.disabled = true;
-                        setTimeout(() => window.location.reload(), 800);
+                        if (await flushBuilderChanges(publishBtn)) window.location.reload();
+                        else {
+                            publishBtn.disabled = false;
+                            publishBtn.innerHTML = originalText;
+                        }
                     } else {
                         publishStatus.classList.add('d-none');
                         publishStatusOff.classList.remove('d-none');
@@ -403,9 +428,14 @@
 
         const saveDraftBtn = document.getElementById('saveDraftBtn');
         if (saveDraftBtn) {
-            saveDraftBtn.addEventListener('click', function () {
+            saveDraftBtn.addEventListener('click', async function () {
                 saveDraftBtn.disabled = true;
                 saveDraftBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Đang lưu nháp';
+                if (!await flushBuilderChanges(saveDraftBtn)) {
+                    saveDraftBtn.disabled = false;
+                    saveDraftBtn.innerHTML = '<i class="bi bi-save2"></i> Lưu nháp';
+                    return;
+                }
                 fetch(`/api/survey/${surveyId}/publish/`, {
                     method: 'POST',
                     headers: {
@@ -416,10 +446,14 @@
                     body: JSON.stringify({is_active: false})
                 })
                 .then(res => res.json())
-                .then(data => {
+                .then(async data => {
                     if (data.success) {
                         saveDraftBtn.innerHTML = '<i class="bi bi-save2"></i> Đã lưu nháp';
-                        setTimeout(() => window.location.reload(), 600);
+                        if (await flushBuilderChanges(saveDraftBtn)) window.location.reload();
+                        else {
+                            saveDraftBtn.disabled = false;
+                            saveDraftBtn.innerHTML = '<i class="bi bi-save2"></i> Lưu nháp';
+                        }
                     } else {
                         saveDraftBtn.disabled = false;
                         saveDraftBtn.innerHTML = '<i class="bi bi-save2"></i> Lưu nháp';

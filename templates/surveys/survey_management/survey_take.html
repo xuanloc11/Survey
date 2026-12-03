@@ -1,11 +1,16 @@
 {% extends 'base.html' %}
+{% load static %}
 
 {% block title %}Tham gia khảo sát: {{ survey.title }}{% endblock %}
+{% block body_class %}survey-take-page{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'surveys/css/survey_take.css' %}">
+{% endblock %}
 
 {% block content %}
-<div class="card">
+<div class="card take-survey">
     <div class="card-header">
-        <h3 class="mb-0">{{ survey.title }}</h3>
+        <h1 class="take-survey-title mb-0">{{ survey.title }}</h1>
     </div>
     <div class="card-body">
         {% if survey.description %}
@@ -14,116 +19,121 @@
 
         {% if survey_closed %}
         <div class="alert alert-warning text-center py-5">
-            <i class="bi bi-lock-fill" style="font-size: 3rem;"></i>
-            <h4 class="mt-3 mb-3">{{ survey_closed_title|default:"Khảo sát đã đóng" }}</h4>
-            <p class="mb-4">
-                {{ survey_closed_message|default:"Khảo sát này hiện đã ngừng nhận phản hồi. Vui lòng liên hệ người tạo khảo sát để biết thêm thông tin." }}
-            </p>
-            <a href="{{ back_url }}" class="btn btn-secondary">
-                <i class="bi bi-arrow-left"></i> Quay lại
-            </a>
+            <i class="bi bi-lock-fill take-state-icon" aria-hidden="true"></i>
+            <h2 class="h4 mt-3 mb-3">{{ survey_closed_title|default:"Khảo sát đã đóng" }}</h2>
+            <p class="mb-4">{{ survey_closed_message|default:"Khảo sát này hiện đã ngừng nhận phản hồi. Vui lòng liên hệ người tạo khảo sát để biết thêm thông tin." }}</p>
+            <a href="{{ back_url }}" class="btn btn-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Quay lại</a>
         </div>
         {% elif need_password %}
         <form method="post">
             {% csrf_token %}
             <div class="mb-3">
                 <label for="survey_password" class="form-label">Nhập mật khẩu để tham gia khảo sát</label>
-                <input type="password" id="survey_password" name="survey_password" class="form-control" required>
+                <input type="password" id="survey_password" name="survey_password" class="form-control" autocomplete="current-password" required>
             </div>
-            <div class="d-flex justify-content-between">
-                <a href="{{ back_url }}" class="btn btn-secondary">
-                    <i class="bi bi-arrow-left"></i> Quay lại
-                </a>
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-unlock"></i> Xác nhận
-                </button>
+            <div class="take-form-actions">
+                <a href="{{ back_url }}" class="btn btn-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Quay lại</a>
+                <button type="submit" class="btn btn-primary"><i class="bi bi-unlock" aria-hidden="true"></i> Xác nhận</button>
             </div>
         </form>
         {% else %}
-        <form method="post" enctype="multipart/form-data">
+        <form method="post" enctype="multipart/form-data" novalidate>
             {% csrf_token %}
-            
+
+            {% if response_form.errors or captcha_error %}
+            <div class="alert alert-danger take-error-summary" id="response-errors" tabindex="-1" aria-labelledby="response-errors-title">
+                <h2 class="h5" id="response-errors-title"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> Chưa thể gửi phản hồi</h2>
+                <p>Vui lòng kiểm tra các mục sau trước khi gửi lại. Câu trả lời đã nhập vẫn được giữ trong biểu mẫu.</p>
+                <ul class="mb-0">
+                    {% for question in questions %}
+                        {% for error in question.answer_field.errors %}
+                        <li><a href="#question-{{ question.id }}">{{ question.text }}: {{ error }}</a></li>
+                        {% endfor %}
+                    {% endfor %}
+                    {% for error in response_form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+                    {% if captcha_error %}<li><a href="#captcha-area">{{ captcha_error }}</a></li>{% endif %}
+                </ul>
+            </div>
+            {% endif %}
+
+            <p class="text-muted mb-4">Các câu có nhãn <span class="fw-semibold">Bắt buộc</span> cần được trả lời trước khi gửi.</p>
             {% for question in questions %}
-            <div class="card mb-4">
-                <div class="card-body">
+            <div class="card take-question mb-4 {% if question.answer_field.errors %}take-question-invalid{% endif %}" id="question-{{ question.id }}" tabindex="-1">
+                <div class="card-body take-question-content">
                     {% if question.question_type == 'section' %}
-                        <h4 class="mb-2">{{ question.text }}</h4>
+                        <h2 class="h4 mb-2">{{ question.text }}</h2>
                         {% if question.subtitle %}<div class="text-muted">{{ question.subtitle|safe }}</div>{% endif %}
                     {% elif question.question_type == 'description' %}
-                        <h5 class="mb-2">{{ question.text }}</h5>
+                        <h2 class="h5 mb-2">{{ question.text }}</h2>
                         {% if question.subtitle %}<div class="text-muted mb-0">{{ question.subtitle|safe }}</div>{% endif %}
                     {% elif question.question_type == 'image' %}
-                        <h5 class="mb-2">{{ question.text }}</h5>
+                        <h2 class="h5 mb-2">{{ question.text }}</h2>
                         {% if question.media_url %}
-                        <div class="text-center">
-                            <img src="{{ question.media_url }}" alt="{{ question.subtitle|default:'Image' }}" class="img-fluid rounded mb-2">
-                        </div>
+                        <div class="text-center"><img src="{{ question.media_url }}" alt="{{ question.subtitle|striptags|default:question.text }}" class="img-fluid rounded mb-2"></div>
                         {% endif %}
                         {% if question.subtitle %}<div class="text-muted mb-0 text-center">{{ question.subtitle|safe }}</div>{% endif %}
                     {% elif question.question_type == 'video' %}
-                        <h5 class="mb-2">{{ question.text }}</h5>
+                        <h2 class="h5 mb-2">{{ question.text }}</h2>
                         {% if question.media_url %}
-                        <div class="ratio ratio-16x9 mb-2">
-                            <iframe src="{{ question.media_url }}" allowfullscreen title="{{ question.subtitle|default:'Video' }}"></iframe>
-                        </div>
+                        <div class="ratio ratio-16x9 mb-2"><iframe src="{{ question.media_url }}" allowfullscreen title="{{ question.subtitle|striptags|default:question.text }}"></iframe></div>
                         {% endif %}
                         {% if question.subtitle %}<div class="text-muted mb-0 text-center">{{ question.subtitle|safe }}</div>{% endif %}
-                    {% else %}
-                        <h5 class="mb-3">
-                            Câu {{ forloop.counter }}: {{ question.text }}
-                            {% if question.is_required %}
-                            <span class="badge bg-danger">Bắt buộc</span>
+                    {% elif question.question_type == 'single' or question.question_type == 'multiple' %}
+                        <fieldset aria-describedby="help-question-{{ question.id }}{% if question.answer_field.errors %} errors-question-{{ question.id }}{% endif %}" {% if question.answer_field.errors %}aria-invalid="true"{% endif %}>
+                            <legend class="h5 mb-3">
+                                Câu {{ forloop.counter }}: {{ question.text }}
+                                {% if question.is_required %}<span class="badge bg-danger">Bắt buộc</span>{% endif %}
+                            </legend>
+                            <div class="form-text mb-3" id="help-question-{{ question.id }}">
+                                {% if question.question_type == 'single' %}Chọn một đáp án.{% else %}Chọn một hoặc nhiều đáp án.{% endif %}
+                                {% if question.subtitle %}<div>{{ question.subtitle|safe }}</div>{% endif %}
+                            </div>
+                            {% for choice in question.options %}
+                            {% with choice_index=forloop.counter0|stringformat:'s' %}
+                            <div class="form-check take-choice">
+                                <input class="form-check-input" type="{% if question.question_type == 'single' %}radio{% else %}checkbox{% endif %}"
+                                       name="question_{{ question.id }}" id="choice_{{ question.id }}_{{ forloop.counter0 }}" value="{{ choice_index }}"
+                                       {% if question.question_type == 'single' and question.answer_field.value == choice_index %}checked{% elif question.question_type == 'multiple' and choice_index in question.answer_field.value %}checked{% endif %}
+                                       {% if question.is_required and question.question_type == 'single' %}required{% endif %}
+                                       {% if question.answer_field.errors %}aria-invalid="true"{% endif %}
+                                       aria-describedby="help-question-{{ question.id }}{% if question.answer_field.errors %} errors-question-{{ question.id }}{% endif %}">
+                                <label class="form-check-label" for="choice_{{ question.id }}_{{ forloop.counter0 }}">{{ choice }}</label>
+                            </div>
+                            {% endwith %}
+                            {% endfor %}
+                            {% if question.answer_field.errors %}
+                            <ul class="take-field-errors text-danger mt-3 mb-0" id="errors-question-{{ question.id }}">
+                                {% for error in question.answer_field.errors %}<li>{{ error }}</li>{% endfor %}
+                            </ul>
                             {% endif %}
-                        </h5>
-
+                        </fieldset>
+                    {% else %}
+                        <h2 class="h5 mb-3">
+                            <label for="id_question_{{ question.id }}">Câu {{ forloop.counter }}: {{ question.text }}
+                                {% if question.is_required %}<span class="badge bg-danger">Bắt buộc</span>{% endif %}
+                            </label>
+                        </h2>
                         {% if question.question_type == 'text' %}
-                        <div class="form-group">
-                            <textarea name="question_{{ question.id }}" 
-                                      class="form-control" 
-                                      rows="3"
-                                      {% if question.is_required %}required{% endif %}
-                                      placeholder="Nhập câu trả lời của bạn..."></textarea>
-                        </div>
-                        {% elif question.question_type == 'single' %}
-                        <div class="form-group">
-                            {% for choice in question.options %}
-                            <div class="form-check mb-2">
-                                <input class="form-check-input" type="radio" 
-                                       name="question_{{ question.id }}" 
-                                       id="choice_{{ question.id }}_{{ forloop.counter0 }}" 
-                                       value="{{ forloop.counter0 }}"
-                                       {% if question.is_required %}required{% endif %}>
-                                <label class="form-check-label" for="choice_{{ question.id }}_{{ forloop.counter0 }}">
-                                    {{ choice }}
-                                </label>
-                            </div>
-                            {% endfor %}
-                        </div>
-                        {% elif question.question_type == 'multiple' %}
-                        <div class="form-group">
-                            {% for choice in question.options %}
-                            <div class="form-check mb-2">
-                                <input class="form-check-input" type="checkbox" 
-                                       name="question_{{ question.id }}" 
-                                       id="choice_{{ question.id }}_{{ forloop.counter0 }}" 
-                                       value="{{ forloop.counter0 }}">
-                                <label class="form-check-label" for="choice_{{ question.id }}_{{ forloop.counter0 }}">
-                                    {{ choice }}
-                                </label>
-                            </div>
-                            {% endfor %}
-                        </div>
+                        <div class="form-text mb-3" id="help-question-{{ question.id }}">Nhập câu trả lời của bạn.{% if question.subtitle %}<div>{{ question.subtitle|safe }}</div>{% endif %}</div>
+                        <textarea name="question_{{ question.id }}" id="id_question_{{ question.id }}" class="form-control{% if question.answer_field.errors %} is-invalid{% endif %}" rows="3"
+                                  {% if question.is_required %}required{% endif %}
+                                  {% if question.answer_field.errors %}aria-invalid="true"{% endif %}
+                                  aria-describedby="help-question-{{ question.id }}{% if question.answer_field.errors %} errors-question-{{ question.id }}{% endif %}">{{ question.answer_field.value|default_if_none:'' }}</textarea>
                         {% elif question.question_type == 'upload' %}
-                        <div class="form-group">
-                            <input class="form-control"
-                                   type="file"
-                                   name="question_{{ question.id }}"
-                                   accept="image/*,video/*"
-                                   {% if question.is_required %}required{% endif %}>
-                            <small class="text-muted d-block mt-2">
-                                Bạn có thể tải lên 1 ảnh hoặc 1 video từ máy của bạn.
-                            </small>
+                        <div class="form-text mb-3" id="help-question-{{ question.id }}">
+                            {{ question.answer_field.help_text|default:"Bạn có thể tải lên 1 ảnh hoặc 1 video từ máy của bạn." }}
+                            {% if question.subtitle %}<div>{{ question.subtitle|safe }}</div>{% endif %}
+                            {% if response_form.is_bound %}<p class="fw-semibold mb-0 mt-2">Vui lòng chọn lại tệp trước khi gửi. Trình duyệt không giữ lại tệp sau khi biểu mẫu có lỗi.</p>{% endif %}
                         </div>
+                        <input class="form-control{% if question.answer_field.errors %} is-invalid{% endif %}" type="file" name="question_{{ question.id }}" id="id_question_{{ question.id }}" accept="image/*,video/*"
+                               {% if question.is_required %}required{% endif %}
+                               {% if question.answer_field.errors %}aria-invalid="true"{% endif %}
+                               aria-describedby="help-question-{{ question.id }}{% if question.answer_field.errors %} errors-question-{{ question.id }}{% endif %}">
+                        {% endif %}
+                        {% if question.answer_field.errors %}
+                        <ul class="take-field-errors text-danger mt-3 mb-0" id="errors-question-{{ question.id }}">
+                            {% for error in question.answer_field.errors %}<li>{{ error }}</li>{% endfor %}
+                        </ul>
                         {% endif %}
                     {% endif %}
                 </div>
@@ -131,34 +141,20 @@
             {% endfor %}
 
             {% if not request.user.is_authenticated %}
-            <!-- Captcha error messages -->
-            <div id="captchaErrorContainer" class="mb-3" style="display: none;">
-                <div class="alert alert-danger text-center mx-auto" style="max-width: 500px;">
-                    <i class="bi bi-exclamation-triangle"></i> 
-                    <span id="captchaErrorMessage"></span>
-                </div>
-            </div>
-            
-            <div class="d-flex justify-content-center mb-4">
-                <div class="cf-turnstile" 
-                     data-sitekey="{{ TURNSTILE_SITE_KEY }}" 
-                     data-theme="light"
-                     data-language="vi">
-                </div>
+            <div class="take-captcha mb-4" id="captcha-area" tabindex="-1" aria-labelledby="captcha-title"{% if captcha_error %} aria-describedby="captcha-error"{% endif %}>
+                <h2 class="h5" id="captcha-title">Xác minh trước khi gửi</h2>
+                {% if captcha_error %}<p class="text-danger" id="captcha-error">{{ captcha_error }}</p>{% endif %}
+                {% if TURNSTILE_SITE_KEY %}
+                <div class="cf-turnstile" data-sitekey="{{ TURNSTILE_SITE_KEY }}" data-theme="light" data-language="vi" data-size="compact"></div>
+                {% else %}
+                <p class="text-muted mb-0">Xác minh hiện chưa sẵn sàng. Vui lòng thử lại sau hoặc liên hệ người tạo khảo sát.</p>
+                {% endif %}
             </div>
             {% endif %}
 
-            <div class="mt-4">
-                <div class="d-flex justify-content-center mb-3">
-                    <button type="submit" class="btn btn-primary btn-lg">
-                        <i class="bi bi-send"></i> Gửi phản hồi
-                    </button>
-                </div>
-                <div class="text-center">
-                    <a href="{{ back_url }}" class="btn btn-secondary">
-                        <i class="bi bi-arrow-left"></i> Quay lại
-                    </a>
-                </div>
+            <div class="take-form-actions mt-4">
+                <a href="{{ back_url }}" class="btn btn-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Quay lại</a>
+                <button type="submit" class="btn btn-primary btn-lg"><i class="bi bi-send" aria-hidden="true"></i> Gửi phản hồi</button>
             </div>
         </form>
         {% endif %}
@@ -167,45 +163,11 @@
 {% endblock %}
 
 {% block extra_js %}
-<!-- Cloudflare Turnstile Script -->
-{% if not request.user.is_authenticated %}
+{% if not request.user.is_authenticated and not survey_closed and not need_password and TURNSTILE_SITE_KEY %}
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 {% endif %}
-
 <script>
-    // Auto-focus first input
-    document.querySelector('input, textarea')?.focus();
-    
-    // Move captcha error messages to captcha area
-    document.addEventListener('DOMContentLoaded', function() {
-        const captchaErrorContainer = document.getElementById('captchaErrorContainer');
-        const captchaErrorMessage = document.getElementById('captchaErrorMessage');
-        
-        if (captchaErrorContainer && captchaErrorMessage) {
-            // Find all alert messages
-            const alerts = document.querySelectorAll('.alert');
-            
-            alerts.forEach(function(alert) {
-                const alertText = alert.textContent.trim().toLowerCase();
-                
-                // Check if this is a captcha-related error
-                if (alertText.includes('captcha') || alertText.includes('xác minh')) {
-                    // Get the error message
-                    const errorText = alert.textContent.trim();
-                    
-                    // Hide the original alert
-                    alert.style.display = 'none';
-                    
-                    // Show the error in captcha area
-                    captchaErrorMessage.textContent = errorText;
-                    captchaErrorContainer.style.display = 'block';
-                    
-                    // Scroll to captcha area
-                    captchaErrorContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                }
-            });
-        }
-    });
+    // A submitted form with errors keeps keyboard and screen reader focus on its summary.
+    document.getElementById('response-errors')?.focus();
 </script>
 {% endblock %}
-

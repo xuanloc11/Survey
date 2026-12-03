@@ -89,35 +89,137 @@ class QuestionForm(forms.ModelForm):
         }
 
 class ResponseForm(forms.Form):
+    MAX_UPLOAD_SIZE = 20 * 1024 * 1024
+    MAX_FILE_NAME_LENGTH = 100
+    UPLOAD_HELP_TEXT = "Tải lên 1 ảnh hoặc 1 video, tối đa 20 MiB."
+
     def __init__(self, *args, **kwargs):
         survey = kwargs.pop('survey')
+        questions = kwargs.pop('questions', None)
         super().__init__(*args, **kwargs)
-        
-        for question in survey.questions.all():
+
+        self.questions = list(questions) if questions is not None else list(survey.questions.order_by('order', 'pk'))
+        for question in self.questions:
+            field_name = f'question_{question.id}'
+            common = {
+                'label': question.text,
+                'required': question.is_required,
+                'error_messages': {
+                    'required': 'Vui lòng trả lời câu hỏi này.',
+                    'invalid_choice': 'Lựa chọn không hợp lệ. Vui lòng chọn đáp án trong danh sách.',
+                    'invalid_list': 'Vui lòng chọn các đáp án trong danh sách.',
+                },
+            }
             if question.question_type == 'text':
-                self.fields[f'question_{question.id}'] = forms.CharField(
-                    label=question.text,
-                    required=question.is_required,
-                    widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 3})
+                self.fields[field_name] = forms.CharField(
+                    **common,
+                    widget=forms.Textarea(attrs={
+                        'class': 'form-control',
+                        'rows': 3,
+                        'placeholder': 'Nhập câu trả lời của bạn...',
+                    }),
                 )
             elif question.question_type == 'single':
                 options = question.options or []
-                choices = [(idx, opt) for idx, opt in enumerate(options)]
-                self.fields[f'question_{question.id}'] = forms.ChoiceField(
-                    label=question.text,
-                    required=question.is_required,
+                choices = [(str(idx), opt) for idx, opt in enumerate(options)]
+                self.fields[field_name] = forms.ChoiceField(
+                    **common,
                     choices=choices,
-                    widget=forms.RadioSelect(attrs={'class': 'form-check-input'})
+                    widget=forms.RadioSelect(attrs={'class': 'form-check-input'}),
                 )
             elif question.question_type == 'multiple':
                 options = question.options or []
-                choices = [(idx, opt) for idx, opt in enumerate(options)]
-                self.fields[f'question_{question.id}'] = forms.MultipleChoiceField(
+                choices = [(str(idx), opt) for idx, opt in enumerate(options)]
+                self.fields[field_name] = forms.MultipleChoiceField(
+                    **common,
+                    choices=choices,
+                    widget=forms.CheckboxSelectMultiple(attrs={'class': 'form-check-input'}),
+                )
+            elif question.question_type == 'upload':
+                self.fields[field_name] = forms.FileField(
                     label=question.text,
                     required=question.is_required,
-                    choices=choices,
-                    widget=forms.CheckboxSelectMultiple(attrs={'class': 'form-check-input'})
+                    max_length=self.MAX_FILE_NAME_LENGTH,
+                    help_text=self.UPLOAD_HELP_TEXT,
+                    validators=[self.validate_upload],
+                    error_messages={
+                        'required': 'Vui lòng tải lên tệp cho câu hỏi này.',
+                        'invalid': 'Tệp tải lên không hợp lệ. Vui lòng chọn lại tệp.',
+                        'empty': 'Tệp tải lên không được để trống.',
+                        'max_length': 'Tên tệp không được dài quá %(max)d ký tự.',
+                    },
+                    widget=forms.FileInput(attrs={
+                        'class': 'form-control',
+                        'accept': 'image/*,video/*',
+                    }),
                 )
+
+    def validate_upload(self, uploaded):
+        declared_type = getattr(uploaded, 'content_type', '') or ''
+        content_type = declared_type.split(';', 1)[0].strip().lower()
+        media_type, separator, subtype = content_type.partition('/')
+        if len(declared_type) > 100 or not separator or media_type not in {'image', 'video'} or not subtype:
+            raise forms.ValidationError(
+                'Chỉ chấp nhận tệp ảnh hoặc video.',
+                code='invalid_content_type',
+            )
+        if uploaded.size > self.MAX_UPLOAD_SIZE:
+            raise forms.ValidationError(
+                'Tệp tải lên không được vượt quá 20 MiB.',
+                code='file_too_large',
+            )
+
+    def clean(self):
+        cleaned = super().clean()
+        for question in self.questions:
+            field_name = f'question_{question.id}'
+            if question.question_type == 'multiple' and field_name in cleaned:
+                cleaned[field_name] = list(dict.fromkeys(cleaned[field_name]))
+        return cleaned
+
+    def full_clean(self):
+        super().full_clean()
+        if not self.is_bound:
+            return
+        for field_name, field in self.fields.items():
+            if field_name in self._errors:
+                classes = field.widget.attrs.get('class', '').split()
+                if 'is-invalid' not in classes:
+                    classes.append('is-invalid')
+                field.widget.attrs['class'] = ' '.join(classes)
+                field.widget.attrs['aria-invalid'] = 'true'
+
+
+class ResultFilterForm(forms.Form):
+    date_from = forms.DateField(
+        required=False, label='Từ ngày', input_formats=['%Y-%m-%d'],
+        widget=forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date', 'class': 'form-control'}),
+        error_messages={'invalid': 'Ngày không hợp lệ. Vui lòng dùng định dạng năm-tháng-ngày.'},
+    )
+    date_to = forms.DateField(
+        required=False, label='Đến ngày', input_formats=['%Y-%m-%d'],
+        widget=forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date', 'class': 'form-control'}),
+        error_messages={'invalid': 'Ngày không hợp lệ. Vui lòng dùng định dạng năm-tháng-ngày.'},
+    )
+    respondent = forms.ChoiceField(
+        required=False, label='Người trả lời', initial='all',
+        choices=[('all', 'Tất cả'), ('authenticated', 'Có tài khoản'), ('anonymous', 'Không gắn tài khoản')],
+        widget=forms.Select(attrs={'class': 'form-select'}),
+        error_messages={'invalid_choice': 'Nhóm người trả lời không hợp lệ.'},
+    )
+    sort = forms.ChoiceField(
+        required=False, label='Sắp xếp', initial='newest',
+        choices=[('newest', 'Mới nhất'), ('oldest', 'Cũ nhất')],
+        widget=forms.Select(attrs={'class': 'form-select'}),
+        error_messages={'invalid_choice': 'Thứ tự sắp xếp không hợp lệ.'},
+    )
+
+    def clean(self):
+        cleaned = super().clean()
+        start, end = cleaned.get('date_from'), cleaned.get('date_to')
+        if start and end and start > end:
+            self.add_error('date_to', 'Ngày kết thúc phải cùng hoặc sau ngày bắt đầu.')
+        return cleaned
 
 
 class UserRegisterForm(UserCreationForm):

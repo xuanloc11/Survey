@@ -1,0 +1,361 @@
+/* Scoped reliability controls extend the existing builder and shared theme. */
+.survey-builder-page .main-container {
+    padding: 1rem;
+}
+
+.survey-builder-page :is(.container-fluid, .question-item, .question-header, .question-actions, .choice-item, .modal-content),
+.survey-builder-page #questions-container * {
+    min-width: 0;
+}
+
+.survey-builder-page :is(.container-fluid, .question-item, .modal-content) {
+    overflow-wrap: anywhere;
+}
+
+.survey-builder-page .main-container > .container-fluid {
+    padding: 0 !important;
+}
+
+.builder-save-panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+    padding: 1rem;
+    margin-bottom: 1rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.75rem;
+    background: var(--bg-light);
+    scroll-margin-top: 6rem;
+}
+
+#builder-save-status {
+    flex: 1 1 15rem;
+    margin: 0;
+    font-weight: 500;
+}
+
+#builder-save-status[data-state="saved"] {
+    color: #047857;
+}
+
+#builder-save-status[data-state="error"],
+.builder-question-error,
+.builder-operation-error {
+    color: var(--bs-danger-text-emphasis, #842029);
+}
+
+.builder-operation-error {
+    flex-basis: 100%;
+    padding: 0.75rem;
+    margin: 0;
+    border: 1px solid var(--bs-danger);
+    border-radius: 0.5rem;
+    background: var(--bs-danger-bg-subtle, #f8d7da);
+}
+
+.survey-builder-page [hidden] {
+    display: none !important;
+}
+
+.survey-builder-page .question-item {
+    padding: 1rem;
+}
+
+.survey-builder-page .question-header {
+    display: grid;
+    grid-template-columns: 2.75rem minmax(0, 1fr);
+    gap: 0.75rem;
+}
+
+.survey-builder-page .question-text,
+.survey-builder-page .question-type-select,
+.survey-builder-page .question-actions,
+.survey-builder-page .question-header > .badge {
+    grid-column: 1 / -1;
+}
+
+.survey-builder-page :is(.question-text, .choice-input, .question-type-select, .form-control, .form-select) {
+    min-height: 2.75rem;
+    max-width: 100%;
+    min-width: 0;
+    width: 100%;
+    font-size: 1rem;
+}
+
+.survey-builder-page :is(.btn-icon, .btn, .nav-link, .btn-close) {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    margin-top: 0;
+}
+
+.survey-builder-page .btn-icon {
+    display: inline-flex;
+    flex: 0 0 2.75rem;
+    justify-content: center;
+    align-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+}
+
+.survey-builder-page .question-actions {
+    opacity: 1;
+    flex-wrap: wrap;
+}
+
+.survey-builder-page .question-actions .form-switch {
+    flex-basis: 100%;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    padding-left: 0;
+}
+
+.survey-builder-page .required-toggle {
+    flex: 0 0 auto;
+    margin: 0;
+}
+
+.survey-builder-page .form-check-label {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+}
+
+.survey-builder-page .choices-container {
+    padding-left: 0;
+}
+
+.survey-builder-page .choice-item {
+    display: grid;
+    grid-template-columns: 1rem minmax(0, 1fr) 2.75rem;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.survey-builder-page .choice-input {
+    flex-basis: auto;
+}
+
+.survey-builder-page .choices-container > .btn {
+    padding: 0.5rem !important;
+    white-space: normal;
+}
+
+.builder-question-feedback {
+    padding-top: 0.75rem;
+    margin-top: 0.75rem;
+    border-top: 1px solid var(--bs-border-color);
+    font-size: 0.875rem;
+}
+
+.builder-question-save {
+    color: var(--bs-secondary-color);
+}
+
+.builder-question-error {
+    margin: 0.5rem 0 0;
+}
+
+.survey-builder-page .question-item[data-save-state="error"] {
+    border: 2px solid var(--bs-danger);
+}
+
+.survey-builder-page [aria-invalid="true"] {
+    border-color: var(--bs-danger);
+}
+
+.survey-builder-page :is(input, select, button, a, [contenteditable]):focus-visible {
+    outline: 0.1875rem solid var(--primary-dark);
+    outline-offset: 0.1875rem;
+}
+
+.survey-builder-page :is(.btn, .card):hover {
+    transform: none;
+}
+
+.survey-builder-page .builder-toolbar {
+    position: static !important;
+    margin: 1rem 0;
+}
+
+.survey-builder-page .builder-toolbar > div {
+    flex-direction: row !important;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem !important;
+}
+
+.survey-builder-page .builder-toolbar hr {
+    display: none;
+}
+
+.survey-builder-page .builder-toolbar .btn {
+    width: 2.75rem;
+}
+
+.survey-builder-page #questions-container .ql-toolbar.ql-snow,
+.survey-builder-page #addQuestionModal .ql-toolbar.ql-snow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.survey-builder-page #questions-container .ql-toolbar.ql-snow .ql-formats,
+.survey-builder-page #addQuestionModal .ql-toolbar.ql-snow .ql-formats {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin: 0;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.survey-builder-page #questions-container .ql-toolbar.ql-snow button,
+.survey-builder-page #addQuestionModal .ql-toolbar.ql-snow button {
+    display: inline-flex;
+    flex: 0 0 44px;
+    align-items: center;
+    justify-content: center;
+    float: none;
+    box-sizing: border-box;
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
+    padding: 0.625rem;
+}
+
+.survey-builder-page .ql-editor {
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+}
+
+.survey-builder-page .modal-footer .btn {
+    flex: 1 1 auto;
+    width: auto;
+}
+
+@media (max-width: 767.98px) {
+    .survey-builder-page .builder-navbar .builder-navbar-inner {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        align-items: center;
+        gap: 0.75rem 0.5rem;
+        padding-right: 0.75rem !important;
+        padding-left: 0.75rem !important;
+    }
+
+    .survey-builder-page .builder-navbar-menu {
+        display: contents;
+    }
+
+    .survey-builder-page .builder-navbar-brand {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .survey-builder-page .builder-navbar-brand .navbar-brand {
+        min-height: 2.75rem;
+        margin-right: 0 !important;
+    }
+
+    .survey-builder-page .builder-navbar-user {
+        grid-column: 2;
+        grid-row: 1;
+        justify-self: end;
+        max-width: 100%;
+    }
+
+    .survey-builder-page .builder-navbar-user > .nav-link {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .survey-builder-page .builder-navbar-user .dropdown-menu {
+        position: absolute;
+        right: 0;
+        left: auto;
+        max-width: calc(100vw - 1.5rem);
+    }
+
+    .survey-builder-page .builder-navbar-actions {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        margin-right: 0 !important;
+        padding-top: 0.75rem;
+        border-top: 1px solid var(--bs-border-color);
+    }
+
+    .survey-builder-page .builder-navbar-action-buttons {
+        flex-wrap: wrap;
+        width: 100%;
+    }
+
+    .survey-builder-page .builder-navbar-actions .btn {
+        flex: 1 1 0;
+        min-width: 2.75rem;
+        width: auto;
+        white-space: normal;
+    }
+}
+
+@media (min-width: 576px) {
+    .survey-builder-page .main-container {
+        padding: 1.5rem;
+    }
+
+    .survey-builder-page .question-header {
+        grid-template-columns: 2.75rem 1.5rem minmax(0, 1fr);
+    }
+
+    .survey-builder-page .question-text {
+        grid-column: 3;
+    }
+
+    .survey-builder-page .question-actions .form-switch {
+        flex-basis: auto;
+        margin-right: auto;
+    }
+
+    .survey-builder-page .builder-toolbar {
+        margin-left: auto;
+        max-width: 24rem;
+    }
+}
+
+@media (min-width: 992px) {
+    .survey-builder-page .main-container {
+        padding: 2rem;
+    }
+
+    .survey-builder-page .question-item {
+        padding: 1.5rem;
+    }
+
+    .survey-builder-page .question-header {
+        grid-template-columns: 2.75rem 1.5rem minmax(0, 1fr) minmax(8rem, 12rem);
+    }
+
+    .survey-builder-page .question-type-select,
+    .survey-builder-page .question-header > .badge {
+        grid-column: 4;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .survey-builder-page *,
+    .survey-builder-page *::before,
+    .survey-builder-page *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+}

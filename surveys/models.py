@@ -135,6 +135,25 @@ class Question(models.Model):
     def __str__(self):
         return self.text[:50]
 
+
+class QuestionCreationReceipt(models.Model):
+    """Keep create retries tied to one operation, even after a question is deleted."""
+
+    survey = models.ForeignKey(Survey, on_delete=models.CASCADE)
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    request_id = models.UUIDField()
+    payload_hash = models.CharField(max_length=64)
+    question = models.ForeignKey(Question, on_delete=models.SET_NULL, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['survey', 'user', 'request_id'], name='uniq_question_create_request',
+            ),
+        ]
+
+
 class Response(models.Model):
     survey = models.ForeignKey(Survey, on_delete=models.CASCADE, related_name='responses', verbose_name="Khảo sát")
     respondent = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Người trả lời")

@@ -1,0 +1,15 @@
+{% if is_paginated %}
+<nav class="management-pagination" aria-label="Phân trang khảo sát">
+    {% if page_obj.has_previous %}
+    <a class="btn btn-outline-secondary" href="?{% if pagination_query %}{{ pagination_query }}&amp;{% endif %}page={{ page_obj.previous_page_number }}" rel="prev"><i class="bi bi-chevron-left" aria-hidden="true"></i> Trước</a>
+    {% else %}
+    <span class="btn btn-outline-secondary disabled" aria-disabled="true"><i class="bi bi-chevron-left" aria-hidden="true"></i> Trước</span>
+    {% endif %}
+    <span class="management-page-number" aria-current="page">Trang {{ page_obj.number }} / {{ paginator.num_pages }}</span>
+    {% if page_obj.has_next %}
+    <a class="btn btn-outline-secondary" href="?{% if pagination_query %}{{ pagination_query }}&amp;{% endif %}page={{ page_obj.next_page_number }}" rel="next">Sau <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+    {% else %}
+    <span class="btn btn-outline-secondary disabled" aria-disabled="true">Sau <i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+    {% endif %}
+</nav>
+{% endif %}

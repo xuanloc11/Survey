@@ -1,82 +1,116 @@
 {% extends 'base.html' %}
+{% load static %}
 
-{% block title %}Khảo sát của tôi{% endblock %}
-
-{% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2>
-        <i class="bi bi-list-ul"></i> Khảo sát của tôi
-    </h2>
-    <a href="{% url 'surveys:survey_create' %}" class="btn btn-primary">
-        <i class="bi bi-plus-circle"></i> Tạo khảo sát mới
-    </a>
-</div>
-
-{% if surveys %}
-<div class="row">
-    {% for survey in surveys %}
-    <div class="col-md-6 mb-4">
-        <div class="card">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <h5 class="mb-0">{{ survey.title }}</h5>
-                {% if survey.is_active %}
-                <span class="badge bg-success">Đang hoạt động</span>
-                {% else %}
-                <span class="badge bg-secondary">Nháp</span>
-                {% endif %}
-            </div>
-            <div class="card-body">
-                <p class="text-muted">{{ survey.description|truncatewords:15 }}</p>
-                <div class="row text-center mb-3">
-                    <div class="col-4">
-                        <div class="stat-card">
-                            <div class="stat-number">{{ survey.questions.count }}</div>
-                            <small class="text-muted">Câu hỏi</small>
-                        </div>
-                    </div>
-                    <div class="col-4">
-                        <div class="stat-card">
-                            <div class="stat-number">{{ survey.response_count }}</div>
-                            <small class="text-muted">Phản hồi</small>
-                        </div>
-                    </div>
-                    <div class="col-4">
-                        <div class="stat-card">
-                            <div class="stat-number">{{ survey.created_at|date:"d/m" }}</div>
-                            <small class="text-muted">Ngày tạo</small>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="card-footer bg-transparent">
-                <div class="btn-group w-100" role="group">
-                    <a href="{% url 'surveys:survey_detail' survey.pk %}" class="btn btn-sm btn-outline-primary">
-                        <i class="bi bi-eye"></i> Xem
-                    </a>
-                    <a href="{% url 'surveys:survey_results' survey.pk %}" class="btn btn-sm btn-outline-info">
-                        <i class="bi bi-graph-up"></i> Kết quả
-                    </a>
-                    <a href="{% url 'surveys:survey_detail' survey.pk %}" class="btn btn-sm btn-outline-warning">
-                        <i class="bi bi-pencil"></i> Sửa
-                    </a>
-                    <a href="{% url 'surveys:survey_delete' survey.pk %}" class="btn btn-sm btn-outline-danger">
-                        <i class="bi bi-trash"></i> Xóa
-                    </a>
-                </div>
-            </div>
-        </div>
-    </div>
-    {% endfor %}
-</div>
-{% else %}
-<div class="alert alert-info text-center">
-    <i class="bi bi-info-circle" style="font-size: 3rem;"></i>
-    <h4 class="mt-3">Bạn chưa có khảo sát nào</h4>
-    <p>Tạo khảo sát đầu tiên của bạn ngay bây giờ!</p>
-    <a href="{% url 'surveys:survey_create' %}" class="btn btn-primary">
-        <i class="bi bi-plus-circle"></i> Tạo khảo sát mới
-    </a>
-</div>
-{% endif %}
+{% block title %}Khảo sát của tôi - SurveyForm{% endblock %}
+{% block body_class %}survey-management-page{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'surveys/css/survey_management.css' %}">
 {% endblock %}
 
+{% block content %}
+<div class="survey-management">
+    <header class="management-header">
+        <div>
+            <h1><i class="bi bi-list-ul" aria-hidden="true"></i> Khảo sát của tôi</h1>
+            <p class="text-muted mb-0">Quản lý khảo sát của bạn và những khảo sát được chia sẻ.</p>
+        </div>
+        <div class="management-header-actions">
+            <a href="{% url 'surveys:survey_trash' %}" class="btn btn-outline-secondary">
+                <i class="bi bi-trash" aria-hidden="true"></i> Thùng rác
+            </a>
+            <a href="{% url 'surveys:survey_create' %}" class="btn btn-primary">
+                <i class="bi bi-plus-circle" aria-hidden="true"></i> Tạo khảo sát mới
+            </a>
+        </div>
+    </header>
+
+    <form method="get" action="{% url 'surveys:survey_list' %}" class="management-filters" role="search" aria-label="Tìm và lọc khảo sát">
+        <div class="management-filter-search">
+            <label for="survey-search" class="form-label">Tìm khảo sát</label>
+            <input type="search" id="survey-search" name="q" class="form-control" value="{{ search_query }}" placeholder="Tiêu đề hoặc mô tả" maxlength="200">
+        </div>
+        <div>
+            <label for="survey-status" class="form-label">Trạng thái</label>
+            <select id="survey-status" name="status" class="form-select">
+                <option value="all" {% if status_filter == 'all' %}selected{% endif %}>Tất cả trạng thái</option>
+                <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Đang hoạt động</option>
+                <option value="draft" {% if status_filter == 'draft' %}selected{% endif %}>Nháp</option>
+                <option value="scheduled" {% if status_filter == 'scheduled' %}selected{% endif %}>Chưa đến giờ mở</option>
+                <option value="expired" {% if status_filter == 'expired' %}selected{% endif %}>Đã hết hạn</option>
+                <option value="full" {% if status_filter == 'full' %}selected{% endif %}>Đủ lượt phản hồi</option>
+            </select>
+        </div>
+        <div>
+            <label for="survey-sort" class="form-label">Sắp xếp</label>
+            <select id="survey-sort" name="sort" class="form-select">
+                <option value="newest" {% if sort_order == 'newest' %}selected{% endif %}>Mới nhất</option>
+                <option value="oldest" {% if sort_order == 'oldest' %}selected{% endif %}>Cũ nhất</option>
+                <option value="title" {% if sort_order == 'title' %}selected{% endif %}>Tên A–Z</option>
+                <option value="responses" {% if sort_order == 'responses' %}selected{% endif %}>Nhiều phản hồi nhất</option>
+            </select>
+        </div>
+        <div class="management-filter-actions">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-search" aria-hidden="true"></i> Tìm kiếm</button>
+            <a href="{% url 'surveys:survey_list' %}" class="btn btn-outline-secondary">Đặt lại</a>
+        </div>
+    </form>
+
+    <p class="management-result-count text-muted">
+        <strong class="text-body">{{ result_count }}</strong> khảo sát
+        {% if search_query %}khớp với <strong class="text-body">“{{ search_query }}”</strong>{% endif %}
+    </p>
+
+    {% if surveys %}
+    <div class="management-grid">
+        {% for survey in surveys %}
+        <article class="card management-survey" aria-labelledby="survey-title-{{ survey.pk }}">
+            <div class="management-survey-body">
+                <div class="management-survey-badges">
+                    <span class="badge text-bg-{{ survey.status_badge }}">{{ survey.status_label }}</span>
+                    <span class="badge bg-light text-secondary border">
+                        {% if survey.access.is_owner %}Chủ sở hữu{% elif survey.access.is_editor %}Người chỉnh sửa{% else %}Người xem{% endif %}
+                    </span>
+                </div>
+                <h2 id="survey-title-{{ survey.pk }}" class="management-survey-title">
+                    <a href="{% url 'surveys:survey_detail' survey.pk %}">{{ survey.title }}</a>
+                </h2>
+                <p class="management-survey-description text-muted">{{ survey.description|default:"Chưa có mô tả."|truncatewords:20 }}</p>
+                <dl class="management-survey-stats">
+                    <div><dt>Câu hỏi</dt><dd>{{ survey.question_count }}</dd></div>
+                    <div><dt>Phản hồi</dt><dd>{{ survey.response_count }}</dd></div>
+                </dl>
+                <p class="management-survey-date text-muted mb-0"><i class="bi bi-calendar3" aria-hidden="true"></i> Tạo ngày {{ survey.created_at|date:"d/m/Y" }}</p>
+            </div>
+            <div class="management-survey-actions">
+                <a href="{% url 'surveys:survey_detail' survey.pk %}" class="btn btn-outline-primary" aria-label="Xem khảo sát: {{ survey.title }}"><i class="bi bi-eye" aria-hidden="true"></i> Xem</a>
+                {% if survey.access.can_view_results %}
+                <a href="{% url 'surveys:survey_results' survey.pk %}" class="btn btn-outline-secondary" aria-label="Xem kết quả: {{ survey.title }}"><i class="bi bi-graph-up" aria-hidden="true"></i> Kết quả</a>
+                {% endif %}
+                {% if survey.access.can_edit %}
+                <a href="{% url 'surveys:survey_detail' survey.pk %}" class="btn btn-outline-primary" aria-label="Sửa khảo sát: {{ survey.title }}"><i class="bi bi-pencil" aria-hidden="true"></i> Sửa</a>
+                {% endif %}
+                {% if survey.access.can_delete %}
+                <a href="{% url 'surveys:survey_delete' survey.pk %}" class="btn btn-outline-danger" aria-label="Chuyển vào Thùng rác: {{ survey.title }}"><i class="bi bi-trash" aria-hidden="true"></i> Xóa</a>
+                {% endif %}
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+    {% include 'surveys/survey_management/includes/survey_pagination.html' %}
+    {% else %}
+    <div class="management-empty">
+        {% if search_query or status_filter != 'all' %}
+        <i class="bi bi-search management-empty-icon" aria-hidden="true"></i>
+        <h2>Không tìm thấy khảo sát phù hợp</h2>
+        <p class="text-muted">Thử từ khóa khác hoặc đặt lại bộ lọc để xem tất cả khảo sát.</p>
+        <a href="{% url 'surveys:survey_list' %}" class="btn btn-outline-primary">Xem tất cả khảo sát</a>
+        {% else %}
+        <i class="bi bi-clipboard-plus management-empty-icon" aria-hidden="true"></i>
+        <h2>Bắt đầu với khảo sát đầu tiên</h2>
+        <p class="text-muted">Tạo khảo sát để thu thập ý kiến, hoặc tìm khảo sát đã xóa trong Thùng rác.</p>
+        <a href="{% url 'surveys:survey_create' %}" class="btn btn-primary"><i class="bi bi-plus-circle" aria-hidden="true"></i> Tạo khảo sát mới</a>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Thùng rác - SurveyForm{% endblock %}
+{% block body_class %}survey-management-page{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'surveys/css/survey_management.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="survey-management">
+    <header class="management-header">
+        <div>
+            <h1><i class="bi bi-trash" aria-hidden="true"></i> Thùng rác</h1>
+            <p class="text-muted mb-0">Các khảo sát đã xóa mà bạn sở hữu.</p>
+        </div>
+        <div class="management-header-actions">
+            <a href="{% url 'surveys:survey_list' %}" class="btn btn-outline-primary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Khảo sát của tôi</a>
+        </div>
+    </header>
+
+    <div class="alert alert-info management-notice" role="note">
+        <i class="bi bi-info-circle" aria-hidden="true"></i>
+        <div>Câu hỏi và phản hồi được giữ lại. Khi khôi phục, khảo sát trở về <strong>bản nháp</strong> và chỉ nhận phản hồi sau khi bạn xuất bản lại.</div>
+    </div>
+
+    <form method="get" action="{% url 'surveys:survey_trash' %}" class="management-filters management-trash-filters" role="search" aria-label="Tìm khảo sát trong Thùng rác">
+        <div class="management-filter-search">
+            <label for="trash-search" class="form-label">Tìm trong Thùng rác</label>
+            <input type="search" id="trash-search" name="q" class="form-control" value="{{ search_query }}" placeholder="Tiêu đề hoặc mô tả" maxlength="200">
+        </div>
+        <div class="management-filter-actions">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-search" aria-hidden="true"></i> Tìm kiếm</button>
+            <a href="{% url 'surveys:survey_trash' %}" class="btn btn-outline-secondary">Đặt lại</a>
+        </div>
+    </form>
+
+    {% if surveys %}
+    <p class="management-result-count text-muted"><strong class="text-body">{{ paginator.count }}</strong> khảo sát trong Thùng rác{% if search_query %} khớp với <strong class="text-body">“{{ search_query }}”</strong>{% endif %}</p>
+    <div class="management-grid">
+        {% for survey in surveys %}
+        <article class="card management-survey management-survey-deleted" aria-labelledby="trash-title-{{ survey.pk }}">
+            <div class="management-survey-body">
+                <div class="management-survey-badges"><span class="badge text-bg-secondary">Đã xóa</span></div>
+                <h2 id="trash-title-{{ survey.pk }}" class="management-survey-title">{{ survey.title }}</h2>
+                <p class="management-survey-description text-muted">{{ survey.description|default:"Chưa có mô tả."|truncatewords:20 }}</p>
+                <dl class="management-survey-stats">
+                    <div><dt>Câu hỏi</dt><dd>{{ survey.question_count }}</dd></div>
+                    <div><dt>Phản hồi</dt><dd>{{ survey.response_count }}</dd></div>
+                </dl>
+                <p class="management-survey-date text-muted mb-0"><i class="bi bi-clock-history" aria-hidden="true"></i> {% if survey.deleted_at %}Đã xóa ngày {{ survey.deleted_at|date:"d/m/Y H:i" }}{% else %}Đã chuyển vào Thùng rác{% endif %}</p>
+            </div>
+            <form method="post" action="{% url 'surveys:survey_restore' survey.pk %}" class="management-survey-actions management-restore-form">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-primary" aria-label="Khôi phục bản nháp: {{ survey.title }}"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Khôi phục bản nháp</button>
+            </form>
+        </article>
+        {% endfor %}
+    </div>
+    {% include 'surveys/survey_management/includes/survey_pagination.html' %}
+    {% else %}
+    <div class="management-empty">
+        {% if search_query %}
+        <i class="bi bi-search management-empty-icon" aria-hidden="true"></i>
+        <h2>Không tìm thấy khảo sát phù hợp</h2>
+        <p class="text-muted">Thử từ khóa khác hoặc xem tất cả khảo sát trong Thùng rác.</p>
+        <a href="{% url 'surveys:survey_trash' %}" class="btn btn-outline-primary">Xem tất cả trong Thùng rác</a>
+        {% else %}
+        <i class="bi bi-trash management-empty-icon" aria-hidden="true"></i>
+        <h2>Thùng rác đang trống</h2>
+        <p class="text-muted">Khảo sát bạn xóa sẽ xuất hiện tại đây để có thể khôi phục khi cần.</p>
+        <a href="{% url 'surveys:survey_list' %}" class="btn btn-outline-primary">Về Khảo sát của tôi</a>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

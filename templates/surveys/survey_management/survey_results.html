@@ -1,554 +1,244 @@
 {% extends 'base.html' %}
+{% load static l10n tz %}
 
-{% block title %}Kết quả: {{ survey.title }}{% endblock %}
-
+{% block title %}Kết quả: {{ survey.title }} - SurveyForm{% endblock %}
+{% block body_class %}survey-results-page{% endblock %}
 {% block extra_css %}
-<style>
-    /* Style cho progress bar */
-    .progress {
-        height: 35px;
-        background-color: #e9ecef;
-        border-radius: 0.5rem;
-        overflow: hidden;
-        position: relative;
-    }
-    .progress-bar {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: 600;
-        font-size: 14px;
-        color: white;
-        background: linear-gradient(90deg, #0d6efd 0%, #0a58ca 100%);
-        transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
-        min-width: 0;
-        white-space: nowrap;
-        animation: progressSlide 1.5s ease-out;
-        box-shadow: inset 0 1px 2px rgba(0,0,0,0.1);
-    }
-    
-    @keyframes progressSlide {
-        0% {
-            width: 0 !important;
-            opacity: 0.8;
-        }
-        100% {
-            opacity: 1;
-        }
-    }
-    
-    .progress-bar.full-width {
-        width: 100% !important;
-    }
-    
-    /* Style cho chart */
-    .chart-container {
-        position: relative;
-        margin-bottom: 2rem;
-        padding: 1.5rem;
-        background: #f8f9fa;
-        border-radius: 0.5rem;
-    }
-    
-    .chart-wrapper {
-        display: flex;
-        gap: 2rem;
-        align-items: flex-start;
-    }
-    
-    .chart-canvas {
-        flex: 0 0 300px;
-        max-width: 300px;
-    }
-    
-    .chart-data {
-        flex: 1;
-        min-width: 0;
-    }
-    
-    .chart-type-toggle {
-        margin-bottom: 1rem;
-    }
-    
-    @media (max-width: 768px) {
-        .chart-wrapper {
-            flex-direction: column;
-        }
-        .chart-canvas {
-            flex: 0 0 auto;
-            max-width: 100%;
-            margin: 0 auto;
-        }
-    }
-</style>
+<link rel="stylesheet" href="{% static 'surveys/css/survey_results.css' %}">
 {% endblock %}
 
 {% block content %}
-<div class="card mb-4">
-    <div class="card-header">
-        <h3 class="mb-0">
-            <i class="bi bi-graph-up"></i> Kết quả khảo sát
-        </h3>
-    </div>
-    <div class="card-body">
-        <h4>{{ survey.title }}</h4>
-        <div class="row text-center mt-4">
-            <div class="col-md-4">
-                <div class="stat-card">
-                    <div class="stat-number">{{ total_responses }}</div>
-                    <small class="text-muted">Tổng số phản hồi</small>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="stat-card">
-                    <div class="stat-number">{{ survey.questions.count }}</div>
-                    <small class="text-muted">Số câu hỏi</small>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="stat-card">
-                    <div class="stat-number">{{ survey.responses.count }}</div>
-                    <small class="text-muted">Người tham gia</small>
-                </div>
-            </div>
+<div class="survey-results">
+    <header class="results-header">
+        <div>
+            <p class="results-eyebrow"><i class="bi bi-bar-chart-line" aria-hidden="true"></i> Kết quả khảo sát</p>
+            <h1>{{ survey.title }}</h1>
+            <p class="text-muted mb-0">Lọc dữ liệu, xem từng phản hồi và xuất kết quả khảo sát.</p>
         </div>
-        
-        <!-- Biểu đồ tổng quan -->
-        <div class="mt-4">
-            <h5 class="mb-3">
-                <i class="bi bi-pie-chart-fill"></i> Biểu đồ tổng quan
-            </h5>
-            <div class="chart-container">
-                <div class="row">
-                    <div class="col-md-6">
-                        <h6 class="text-center mb-3">Thống kê tổng quan</h6>
-                        <canvas id="overview-chart" style="max-height: 300px;"></canvas>
-                    </div>
-                    <div class="col-md-6">
-                        <h6 class="text-center mb-3">Tỷ lệ hoàn thành</h6>
-                        <canvas id="completion-chart" style="max-height: 300px;"></canvas>
-                    </div>
-                </div>
-            </div>
+        <div class="results-header-actions">
+            <a href="{% url 'surveys:survey_detail' survey.pk %}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Quay lại khảo sát</a>
+            <a href="{% url 'surveys:survey_list' %}" class="btn btn-outline-primary"><i class="bi bi-list-ul" aria-hidden="true"></i> Danh sách khảo sát</a>
         </div>
-    </div>
-</div>
+    </header>
 
-<!-- Statistics -->
-{% for stat in stats %}
-<div class="card mb-4">
-    <div class="card-header">
-        <h5 class="mb-0">
-            Câu {{ forloop.counter }}: {{ stat.question.text }}
-            <span class="badge bg-secondary">{{ stat.question.get_question_type_display }}</span>
-        </h5>
-    </div>
-    <div class="card-body">
-        {% if stat.type == 'text' %}
-        <p class="text-muted">Tổng số câu trả lời: {{ stat.total }}</p>
-        <div class="list-group">
-            {% for answer in stat.answers %}
-            <div class="list-group-item">
-                <div class="d-flex align-items-start">
-                    <span class="badge bg-primary me-2">{{ forloop.counter }}</span>
-                    <div class="flex-grow-1">{{ answer }}</div>
-                </div>
-            </div>
-            {% empty %}
-            <div class="alert alert-info">Chưa có câu trả lời nào</div>
-            {% endfor %}
-        </div>
-        {% if stat.total > 10 %}
-        <p class="text-muted mt-2">
-            <small>Hiển thị 10 câu trả lời đầu tiên trong tổng số {{ stat.total }} câu trả lời</small>
-        </p>
-        {% endif %}
-        
-        {% elif stat.type == 'upload' %}
-        <p class="text-muted">Tổng số tệp đã tải lên: {{ stat.total }}</p>
-        <div class="list-group">
-            {% for att in stat.attachments %}
-            <div class="list-group-item d-flex justify-content-between align-items-center">
-                <div class="text-truncate me-3">
-                    <i class="bi bi-paperclip"></i>
-                    {{ att.original_name|default:att.file.name }}
-                </div>
-                <a class="btn btn-sm btn-outline-primary" href="{{ att.file.url }}" target="_blank" rel="noopener">
-                    <i class="bi bi-box-arrow-up-right"></i> Mở
-                </a>
-            </div>
-            {% empty %}
-            <div class="alert alert-info">Chưa có tệp nào</div>
-            {% endfor %}
-        </div>
-        {% else %}
-        <p class="text-muted mb-3">
-            Tổng số phản hồi: {{ stat.total }}
-            {% if stat.type == 'multiple' %}
-            <span class="mx-1">·</span>
-            Tổng lượt chọn: {{ stat.total_selected }}
-            {% endif %}
-        </p>
-        
-        <!-- Chart Container -->
-        <div class="chart-container">
-            <div class="chart-type-toggle">
-                <div class="btn-group" role="group">
-                    <button type="button" class="btn btn-sm btn-outline-primary active" onclick="switchChart({{ forloop.counter }}, 'doughnut')">
-                        <i class="bi bi-pie-chart"></i> Biểu đồ tròn
-                    </button>
-                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="switchChart({{ forloop.counter }}, 'bar')">
-                        <i class="bi bi-bar-chart"></i> Biểu đồ cột
-                    </button>
-                </div>
-            </div>
-            
-            <div class="chart-wrapper">
-                <div class="chart-canvas">
-                    <canvas id="chart-{{ forloop.counter }}" 
-                            data-chart-id="{{ forloop.counter }}">
-                    </canvas>
-                </div>
-                
-                <div class="chart-data">
-                    {% for choice_stat in stat.choices %}
-                    <div class="mb-3">
-                        <div class="d-flex justify-content-between mb-1">
-                        <span>{{ choice_stat.option }}</span>
-                            <span class="fw-bold">{{ choice_stat.count }} ({{ choice_stat.percentage }}%)</span>
-                        </div>
-                        <div class="progress">
-                            <div class="progress-bar {% if choice_stat.percentage == 100 %}full-width{% endif %}" 
-                                 role="progressbar"
-                                 data-percentage="{{ choice_stat.percentage }}"
-                                 style="width: 0%"
-                                 aria-valuenow="{{ choice_stat.percentage }}" 
-                                 aria-valuemin="0" 
-                                 aria-valuemax="100">
-                                {{ choice_stat.percentage }}%
-                            </div>
-                        </div>
-                    </div>
+    <section class="results-filters" aria-labelledby="results-filter-heading">
+        <h2 id="results-filter-heading">Lọc phản hồi</h2>
+        <p id="results-filter-help" class="text-muted">Tính cả ngày bắt đầu và ngày kết thúc, theo múi giờ {{ results_timezone }}. Để trống ngày để xem toàn bộ thời gian.</p>
+        <form method="get" action="{% url 'surveys:survey_results' survey.pk %}" novalidate aria-describedby="results-filter-help results-respondent-help">
+            {% if filter_form.errors %}
+            <div class="results-filter-errors" id="results-filter-errors" role="alert" tabindex="-1">
+                <h3>Kiểm tra lại bộ lọc</h3>
+                <ul class="mb-0">
+                    {% for field in filter_form %}
+                        {% for error in field.errors %}
+                        <li><a href="#{{ field.id_for_label }}">{{ field.label }}: {{ error }}</a></li>
+                        {% endfor %}
                     {% endfor %}
+                    {% for error in filter_form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+            <div class="results-filter-fields">
+                {% for field in filter_form %}
+                <div class="results-filter-field">
+                    <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}<p id="{{ field.auto_id }}_helptext" class="form-text mb-0">{{ field.help_text }}</p>{% endif %}
+                    {% if field.errors %}
+                    <ul id="{{ field.auto_id }}_error" class="results-field-errors">
+                        {% for error in field.errors %}<li>{{ error }}</li>{% endfor %}
+                    </ul>
+                    {% endif %}
+                </div>
+                {% endfor %}
+                <div class="results-filter-actions">
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-funnel" aria-hidden="true"></i> Áp dụng</button>
+                    <a href="{% url 'surveys:survey_results' survey.pk %}" class="btn btn-outline-secondary">Xóa bộ lọc</a>
                 </div>
             </div>
-        </div>
-        {% endif %}
-    </div>
-</div>
-{% endfor %}
+        </form>
+        <p id="results-respondent-help" class="form-text mb-0 mt-3">Phân nhóm theo tài khoản hiện gắn với phản hồi. Phản hồi của tài khoản đã xóa thuộc nhóm không gắn tài khoản.</p>
+    </section>
 
-<div class="text-center mt-4">
-    <a href="{% url 'surveys:survey_detail' survey.pk %}" class="btn btn-secondary">
-        <i class="bi bi-arrow-left"></i> Quay lại
-    </a>
-    <a href="{% url 'surveys:survey_list' %}" class="btn btn-primary">
-        <i class="bi bi-list"></i> Danh sách khảo sát
-    </a>
+    <dl class="results-metrics">
+        <div class="results-metric results-metric-primary">
+            <dt>Phản hồi theo bộ lọc</dt>
+            <dd>{% if filters_valid %}{{ total_responses }}{% else %}<span aria-label="Bộ lọc chưa hợp lệ">—</span>{% endif %}</dd>
+        </div>
+        <div class="results-metric">
+            <dt>Tổng phản hồi của khảo sát</dt>
+            <dd>{{ survey_total_responses }}</dd>
+        </div>
+        <div class="results-metric">
+            <dt>Câu hỏi nhận câu trả lời</dt>
+            <dd>{{ question_count }}</dd>
+        </div>
+    </dl>
+
+    <div class="results-export-bar">
+        <div>
+            <p class="fw-semibold mb-1">Xuất dữ liệu</p>
+            <p class="text-muted mb-0">Tệp xuất gồm tất cả phản hồi khớp bộ lọc, ở mọi trang.</p>
+            {% if not filters_valid %}<p class="results-export-error mb-0">Sửa bộ lọc để có thể xuất dữ liệu.</p>{% endif %}
+        </div>
+        <div class="results-export-actions">
+            {% if filters_valid %}
+            <a href="{% url 'surveys:survey_export_csv' survey.pk %}{% if filter_query %}?{{ filter_query }}{% endif %}" class="btn btn-outline-primary"><i class="bi bi-filetype-csv" aria-hidden="true"></i> Xuất CSV</a>
+            <a href="{% url 'surveys:survey_export_excel' survey.pk %}{% if filter_query %}?{{ filter_query }}{% endif %}" class="btn btn-primary"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Xuất Excel</a>
+            {% else %}
+            <span class="btn btn-outline-primary disabled" aria-disabled="true"><i class="bi bi-filetype-csv" aria-hidden="true"></i> Xuất CSV</span>
+            <span class="btn btn-primary disabled" aria-disabled="true"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Xuất Excel</span>
+            {% endif %}
+        </div>
+    </div>
+
+    <section class="results-statistics" aria-labelledby="results-statistics-heading">
+        <div class="results-section-heading">
+            <h2 id="results-statistics-heading">Thống kê theo câu hỏi</h2>
+            <p class="text-muted mb-0">{% if filters_valid %}Dựa trên {{ total_responses }} phản hồi khớp bộ lọc.{% else %}Sửa bộ lọc phía trên để xem thống kê.{% endif %}</p>
+        </div>
+        {% if filters_valid %}
+        {% for stat in stats %}
+        <article class="card results-question" aria-labelledby="results-question-{{ stat.question.pk }}">
+            <div class="results-question-header">
+                <h3 id="results-question-{{ stat.question.pk }}">Câu {{ forloop.counter }}: {{ stat.question.text }}</h3>
+                <span class="badge results-question-type">{{ stat.question.get_question_type_display }}</span>
+            </div>
+            <div class="results-question-body">
+                {% if stat.type == 'text' %}
+                <p class="results-answer-count"><strong>{{ stat.total }}</strong> câu trả lời có nội dung</p>
+                <ol class="results-text-answers">
+                    {% for answer in stat.answers %}
+                    <li><div class="results-answer-text">{{ answer }}</div></li>
+                    {% empty %}
+                    <li class="results-question-empty">Chưa có câu trả lời có nội dung trong các phản hồi này.</li>
+                    {% endfor %}
+                </ol>
+                {% if stat.total > 10 %}<p class="form-text mb-0">Hiển thị 10 câu trả lời mới nhất trong tổng số {{ stat.total }}. Xem các phản hồi bên dưới hoặc xuất dữ liệu để đọc đầy đủ.</p>{% endif %}
+                {% elif stat.type == 'upload' %}
+                <p class="results-answer-count"><strong>{{ stat.total }}</strong> tệp đã tải lên</p>
+                <ul class="results-file-list">
+                    {% for att in stat.attachments %}
+                    <li>
+                        <span class="results-file-name"><i class="bi bi-paperclip" aria-hidden="true"></i> {{ att.original_name|default:att.file.name }}</span>
+                        <a class="btn btn-outline-primary" href="{{ att.file.url }}" target="_blank" rel="noopener noreferrer" aria-label="Mở tệp {{ att.original_name|default:att.file.name }} trong thẻ mới">Mở tệp <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+                    </li>
+                    {% empty %}
+                    <li class="results-question-empty">Chưa có tệp trong các phản hồi này.</li>
+                    {% endfor %}
+                </ul>
+                {% if stat.total > 10 %}<p class="form-text mb-0">Hiển thị 10 tệp mới nhất trong tổng số {{ stat.total }}. Xem từng phản hồi hoặc xuất dữ liệu để lấy đầy đủ liên kết tệp.</p>{% endif %}
+                {% else %}
+                <p class="results-answer-count"><strong>{{ stat.total_answered }}</strong> phản hồi đã trả lời <span aria-hidden="true">·</span> <strong>{{ stat.total_selected }}</strong> lượt chọn</p>
+                <p class="text-muted" id="results-denominator-{{ stat.question.pk }}">Tỷ lệ tính trên tổng {{ stat.total_selected }} lượt chọn.{% if stat.type == 'multiple' %} Mỗi phản hồi có thể chọn nhiều phương án.{% endif %}</p>
+                <div class="results-choice-chart" data-question-chart>
+                    {% if stat.total_selected %}
+                    {{ stat.choices|json_script }}
+                    <div class="results-chart-controls" role="group" aria-label="Loại biểu đồ cho câu {{ forloop.counter }}" hidden>
+                        <button type="button" class="btn btn-outline-primary active" data-chart-type="doughnut" aria-pressed="true"><i class="bi bi-pie-chart" aria-hidden="true"></i> Biểu đồ tròn</button>
+                        <button type="button" class="btn btn-outline-primary" data-chart-type="bar" aria-pressed="false"><i class="bi bi-bar-chart" aria-hidden="true"></i> Biểu đồ cột</button>
+                    </div>
+                    <div class="results-chart-visual" hidden><canvas aria-hidden="true"></canvas></div>
+                    {% else %}
+                    <p class="results-question-empty">Chưa có lượt chọn trong các phản hồi này.</p>
+                    {% endif %}
+                    <ul class="results-choice-list" aria-describedby="results-denominator-{{ stat.question.pk }}">
+                        {% for choice_stat in stat.choices %}
+                        <li>
+                            <div class="results-choice-label">
+                                <span id="results-choice-{{ stat.question.pk }}-{{ forloop.counter0 }}">{{ choice_stat.option }}</span>
+                                <span class="results-choice-value"><strong>{{ choice_stat.count }}</strong> lượt chọn <span>({{ choice_stat.percentage|floatformat:1 }}%)</span></span>
+                            </div>
+                            <progress class="results-choice-progress" value="{{ choice_stat.percentage|unlocalize }}" max="100" aria-labelledby="results-choice-{{ stat.question.pk }}-{{ forloop.counter0 }}" aria-valuetext="{{ choice_stat.count }} lượt chọn, {{ choice_stat.percentage|floatformat:1 }}% trên tổng {{ stat.total_selected }} lượt chọn">{{ choice_stat.percentage|floatformat:1 }}%</progress>
+                        </li>
+                        {% empty %}
+                        <li class="results-question-empty">Câu hỏi này chưa có phương án để thống kê.</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
+            </div>
+        </article>
+        {% empty %}
+        <div class="results-empty-state"><p class="mb-0">Khảo sát chưa có câu hỏi nhận câu trả lời để thống kê.</p></div>
+        {% endfor %}
+        {% endif %}
+    </section>
+
+    <section id="response-list" class="results-responses" aria-labelledby="results-responses-heading">
+        <div class="results-section-heading">
+            <h2 id="results-responses-heading">Từng phản hồi</h2>
+            {% if response_rows %}<p class="text-muted mb-0">Hiển thị {{ page_obj.start_index }}–{{ page_obj.end_index }} trong {{ total_responses }} phản hồi. Chọn một phản hồi để xem câu trả lời.</p>{% endif %}
+        </div>
+        <div class="results-response-list">
+            {% for row in response_rows %}
+            <details class="results-response">
+                <summary>
+                    <span class="results-response-summary">
+                        <span class="results-response-identity">
+                            <span class="fw-semibold">Phản hồi #{{ row.id }}</span>
+                            <span class="results-respondent"><i class="bi {% if row.is_anonymous %}bi-person{% else %}bi-person-check{% endif %}" aria-hidden="true"></i> {{ row.respondent_label }}{% if not row.is_anonymous %}<span class="results-respondent-type">Có tài khoản</span>{% endif %}</span>
+                        </span>
+                        <time datetime="{{ row.submitted_at|date:'c' }}">{{ row.submitted_at|localtime|date:'d/m/Y H:i' }}</time>
+                    </span>
+                </summary>
+                <dl class="results-response-answers">
+                    {% for answer in row.answers %}
+                    <div>
+                        <dt>Câu {{ forloop.counter }}: {{ answer.question.text }}</dt>
+                        <dd>
+                            {% if answer.attachment %}
+                            <a class="results-attachment-link" href="{{ answer.attachment.file.url }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-paperclip" aria-hidden="true"></i> {{ answer.attachment.original_name|default:answer.attachment.file.name }} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span class="visually-hidden"> (mở trong thẻ mới)</span></a>
+                            {% elif answer.value %}
+                            <div class="results-answer-text">{{ answer.value }}</div>
+                            {% else %}
+                            <span class="text-muted">Chưa trả lời</span>
+                            {% endif %}
+                        </dd>
+                    </div>
+                    {% empty %}
+                    <div><dt>Câu trả lời</dt><dd class="text-muted">Khảo sát chưa có câu hỏi nhận câu trả lời.</dd></div>
+                    {% endfor %}
+                </dl>
+            </details>
+            {% empty %}
+            <div class="results-empty-state">
+                <i class="bi bi-chat-square-text" aria-hidden="true"></i>
+                {% if not filters_valid %}
+                <h3>Chưa thể hiển thị phản hồi</h3>
+                <p>Sửa các thông tin trong bộ lọc rồi áp dụng lại.</p>
+                <a class="btn btn-outline-primary" href="#results-filter-errors">Kiểm tra bộ lọc</a>
+                {% elif has_filters %}
+                <h3>Không có phản hồi phù hợp</h3>
+                <p>Thử mở rộng khoảng thời gian hoặc chọn tất cả người trả lời.</p>
+                <a class="btn btn-outline-primary" href="{% url 'surveys:survey_results' survey.pk %}">Xóa bộ lọc</a>
+                {% else %}
+                <h3>Chưa có phản hồi</h3>
+                <p class="mb-0">Khi có người gửi câu trả lời, bạn sẽ thấy từng phản hồi tại đây.</p>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% if is_paginated %}
+        <nav class="results-pagination" aria-label="Phân trang phản hồi">
+            {% if page_obj.has_previous %}
+            <a class="btn btn-outline-secondary" href="?{% if pagination_query %}{{ pagination_query }}&amp;{% endif %}page={{ page_obj.previous_page_number }}" rel="prev"><i class="bi bi-chevron-left" aria-hidden="true"></i> Trước</a>
+            {% else %}
+            <span class="btn btn-outline-secondary disabled" aria-disabled="true"><i class="bi bi-chevron-left" aria-hidden="true"></i> Trước</span>
+            {% endif %}
+            <span class="results-page-number" aria-current="page">Trang {{ page_obj.number }} / {{ paginator.num_pages }}</span>
+            {% if page_obj.has_next %}
+            <a class="btn btn-outline-secondary" href="?{% if pagination_query %}{{ pagination_query }}&amp;{% endif %}page={{ page_obj.next_page_number }}" rel="next">Sau <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+            {% else %}
+            <span class="btn btn-outline-secondary disabled" aria-disabled="true">Sau <i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+            {% endif %}
+        </nav>
+        {% endif %}
+    </section>
 </div>
 {% endblock %}
 
 {% block extra_js %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-<script>
-// Data for overview charts
-const totalResponses = {{ total_responses }};
-const totalQuestions = {{ survey.questions.count }};
-const totalParticipants = {{ survey.responses.count }};
-
-// Chart data storage for each question
-const chartInstances = {};
-const chartData = {
-    {% for stat in stats %}
-    {% if stat.type == 'single' or stat.type == 'multiple' %}
-    {{ forloop.counter }}: {
-        labels: [{% for choice_stat in stat.choices %}'{{ choice_stat.option|escapejs }}'{% if not forloop.last %}, {% endif %}{% endfor %}],
-        data: [{% for choice_stat in stat.choices %}{{ choice_stat.count }}{% if not forloop.last %}, {% endif %}{% endfor %}],
-        colors: [
-            {% for choice_stat in stat.choices %}
-            'hsl({{ forloop.counter0|add:210|divisibleby:360 }}, 70%, 60%)'{% if not forloop.last %}, {% endif %}
-            {% endfor %}
-        ]
-    },
-    {% endif %}
-    {% endfor %}
-};
-
-// Generate beautiful colors
-function generateColors(count) {
-    const colors = [
-        '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF',
-        '#FF9F40', '#FF6384', '#C9CBCF', '#4BC0C0', '#FF9F40',
-        '#36A2EB', '#FFCE56', '#9966FF', '#FF6384', '#36A2EB'
-    ];
-    return colors.slice(0, count);
-}
-
-// Create overview chart (thống kê tổng quan)
-function createOverviewChart() {
-    const canvas = document.getElementById('overview-chart');
-    if (!canvas) return;
-    
-    const ctx = canvas.getContext('2d');
-    
-    new Chart(ctx, {
-        type: 'doughnut',
-        data: {
-            labels: ['Tổng phản hồi', 'Số câu hỏi', 'Người tham gia'],
-            datasets: [{
-                data: [totalResponses, totalQuestions, totalParticipants],
-                backgroundColor: ['#FF6384', '#36A2EB', '#FFCE56'],
-                borderWidth: 2,
-                borderColor: '#fff'
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: true,
-            plugins: {
-                legend: {
-                    position: 'bottom',
-                    labels: {
-                        padding: 15,
-                        font: {
-                            size: 13,
-                            weight: 'bold'
-                        },
-                        generateLabels: function(chart) {
-                            const data = chart.data;
-                            if (data.labels.length && data.datasets.length) {
-                                return data.labels.map((label, i) => {
-                                    const value = data.datasets[0].data[i];
-                                    return {
-                                        text: `${label}: ${value}`,
-                                        fillStyle: data.datasets[0].backgroundColor[i],
-                                        hidden: false,
-                                        index: i
-                                    };
-                                });
-                            }
-                            return [];
-                        }
-                    }
-                },
-                title: {
-                    display: false
-                }
-            },
-            animation: {
-                animateScale: true,
-                animateRotate: true,
-                duration: 1500,
-                easing: 'easeOutQuart'
-            }
-        }
-    });
-}
-
-// Create completion chart (tỷ lệ hoàn thành)
-function createCompletionChart() {
-    const canvas = document.getElementById('completion-chart');
-    if (!canvas) return;
-    
-    const ctx = canvas.getContext('2d');
-    
-    const completed = totalResponses;
-    const remaining = Math.max(0, totalQuestions * 10 - totalResponses);
-    
-    new Chart(ctx, {
-        type: 'pie',
-        data: {
-            labels: ['Đã hoàn thành', 'Chưa đạt mục tiêu'],
-            datasets: [{
-                data: [completed, remaining],
-                backgroundColor: ['#4BC0C0', '#E0E0E0'],
-                borderWidth: 2,
-                borderColor: '#fff'
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: true,
-            plugins: {
-                legend: {
-                    position: 'bottom',
-                    labels: {
-                        padding: 15,
-                        font: {
-                            size: 13,
-                            weight: 'bold'
-                        },
-                        generateLabels: function(chart) {
-                            const data = chart.data;
-                            if (data.labels.length && data.datasets.length) {
-                                return data.labels.map((label, i) => {
-                                    const value = data.datasets[0].data[i];
-                                    const total = data.datasets[0].data.reduce((a, b) => a + b, 0);
-                                    const percentage = ((value / total) * 100).toFixed(1);
-                                    return {
-                                        text: `${label}: ${value} (${percentage}%)`,
-                                        fillStyle: data.datasets[0].backgroundColor[i],
-                                        hidden: false,
-                                        index: i
-                                    };
-                                });
-                            }
-                            return [];
-                        }
-                    }
-                }
-            },
-            animation: {
-                animateScale: true,
-                animateRotate: true,
-                duration: 1500,
-                easing: 'easeOutQuart'
-            }
-        }
-    });
-}
-
-// Create chart for each question
-function createChart(chartId, type = 'doughnut') {
-    const canvas = document.getElementById(`chart-${chartId}`);
-    if (!canvas) return;
-    
-    const data = chartData[chartId];
-    if (!data) return;
-    
-    // Destroy existing chart if any
-    if (chartInstances[chartId]) {
-        chartInstances[chartId].destroy();
-    }
-    
-    const ctx = canvas.getContext('2d');
-    
-    const config = {
-        type: type,
-        data: {
-            labels: data.labels,
-            datasets: [{
-                data: data.data,
-                backgroundColor: generateColors(data.labels.length),
-                borderWidth: 2,
-                borderColor: '#fff'
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: true,
-            plugins: {
-                legend: {
-                    position: 'bottom',
-                    labels: {
-                        padding: 15,
-                        font: {
-                            size: 12
-                        },
-                        generateLabels: function(chart) {
-                            const data = chart.data;
-                            if (data.labels.length && data.datasets.length) {
-                                return data.labels.map((label, i) => {
-                                    const value = data.datasets[0].data[i];
-                                    const total = data.datasets[0].data.reduce((a, b) => a + b, 0);
-                                    const percentage = ((value / total) * 100).toFixed(1);
-                                    return {
-                                        text: `${label}: ${value} (${percentage}%)`,
-                                        fillStyle: data.datasets[0].backgroundColor[i],
-                                        hidden: false,
-                                        index: i
-                                    };
-                                });
-                            }
-                            return [];
-                        }
-                    }
-                },
-                tooltip: {
-                    callbacks: {
-                        label: function(context) {
-                            const label = context.label || '';
-                            const value = context.parsed || context.raw;
-                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                            const percentage = ((value / total) * 100).toFixed(1);
-                            return `${label}: ${value} (${percentage}%)`;
-                        }
-                    }
-                }
-            },
-            animation: {
-                animateScale: true,
-                animateRotate: true,
-                duration: 1000,
-                easing: 'easeOutQuart'
-            }
-        }
-    };
-    
-    // Adjust options for bar chart
-    if (type === 'bar') {
-        config.options.scales = {
-            y: {
-                beginAtZero: true,
-                ticks: {
-                    stepSize: 1
-                }
-            }
-        };
-        config.options.plugins.legend.display = false;
-    }
-    
-    chartInstances[chartId] = new Chart(ctx, config);
-}
-
-// Switch chart type
-function switchChart(chartId, type) {
-    // Update button states
-    const buttons = event.target.closest('.btn-group').querySelectorAll('.btn');
-    buttons.forEach(btn => btn.classList.remove('active'));
-    event.target.classList.add('active');
-    
-    // Recreate chart with new type
-    createChart(chartId, type);
-}
-
-// Initialize all charts
-function initCharts() {
-    createOverviewChart();
-    createCompletionChart();
-    Object.keys(chartData).forEach(chartId => {
-        createChart(chartId, 'doughnut');
-    });
-}
-
-// Animate progress bars on page load
-function animateProgressBars() {
-    const progressBars = document.querySelectorAll('.progress-bar[data-percentage]');
-    
-    // Use setTimeout to ensure DOM is ready
-    setTimeout(() => {
-        progressBars.forEach((bar, index) => {
-            const percentage = parseFloat(bar.dataset.percentage);
-            
-            // Stagger animation for multiple bars
-            setTimeout(() => {
-                bar.style.width = percentage + '%';
-                
-                // Force 100% to be truly full width
-                if (percentage === 100 || percentage >= 99.9) {
-                    bar.classList.add('full-width');
-                    bar.style.width = '100%';
-                }
-            }, index * 100); // 100ms delay between each bar
-        });
-    }, 100);
-}
-
-// Run when page loads
-document.addEventListener('DOMContentLoaded', function() {
-    initCharts();
-    animateProgressBars();
-});
-</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" defer></script>
+<script src="{% static 'surveys/js/survey_results.js' %}" defer></script>
 {% endblock %}
-
