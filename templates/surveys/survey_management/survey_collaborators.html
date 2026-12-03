@@ -1,122 +1,174 @@
 {% extends 'base.html' %}
+{% load static %}
 
 {% block title %}Cộng tác viên - {{ survey.title }}{% endblock %}
+{% block body_class %}survey-management-page survey-collaborators-page{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'surveys/css/survey_management.css' %}">
+<link rel="stylesheet" href="{% static 'surveys/css/survey_collaborators.css' %}">
+{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
-  <div>
-    <h3 class="mb-1"><i class="bi bi-people"></i> Cộng tác viên</h3>
-    <div class="text-muted small">Khảo sát: <strong>{{ survey.title }}</strong></div>
-  </div>
-  <a class="btn btn-secondary" href="{% url 'surveys:survey_detail' survey.pk %}">
-    <i class="bi bi-arrow-left"></i> Quay lại
-  </a>
-</div>
-
-<div class="card mb-4">
-  <div class="card-header">
-    <strong><i class="bi bi-person-plus"></i> Thêm / cập nhật cộng tác viên</strong>
-  </div>
-  <div class="card-body">
-    <form method="post" class="row g-2">
-      {% csrf_token %}
-      <input type="hidden" name="action" value="add">
-      <div class="col-md-6">
-        <label class="form-label">Username hoặc Email</label>
-        <input type="text" name="user" class="form-control" placeholder="vd: student01 hoặc student01@gmail.com" required>
-      </div>
-      <div class="col-md-3">
-        <label class="form-label">Vai trò</label>
-        <select name="role" class="form-select">
-          <option value="{{ ROLE_VIEWER }}">Viewer (chỉ xem kết quả)</option>
-          <option value="{{ ROLE_EDITOR }}">Editor (chỉnh câu hỏi)</option>
-          <option value="{{ ROLE_OWNER }}">Owner (toàn quyền)</option>
-        </select>
-      </div>
-      <div class="col-md-3 d-flex align-items-end">
-        <button class="btn btn-primary w-100" type="submit">
-          <i class="bi bi-check-circle"></i> Lưu
-        </button>
-      </div>
-      <div class="col-12">
-        <div class="text-muted small">
-          - <strong>Viewer</strong>: xem kết quả, export<br>
-          - <strong>Editor</strong>: thêm/sửa/xóa câu hỏi và lựa chọn (không publish/delete khảo sát)<br>
-          - <strong>Owner</strong>: publish/delete + quản lý cộng tác viên
+<div class="survey-management survey-collaborators">
+    <header class="management-header">
+        <div>
+            <h1><i class="bi bi-people" aria-hidden="true"></i> Cộng tác viên</h1>
+            <p class="text-muted mb-0">Khảo sát: <strong class="text-body">{{ survey.title }}</strong></p>
         </div>
-      </div>
-    </form>
-  </div>
-</div>
+        <div class="management-header-actions">
+            <a class="btn btn-outline-secondary" href="{% url 'surveys:survey_detail' survey.pk %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Quay lại khảo sát</a>
+        </div>
+    </header>
 
-<div class="card">
-  <div class="card-header d-flex justify-content-between align-items-center">
-    <strong><i class="bi bi-person-lines-fill"></i> Danh sách cộng tác viên</strong>
-    <span class="badge bg-primary">{{ collaborators|length }}</span>
-  </div>
-  <div class="card-body p-0">
-    <div class="table-responsive">
-      <table class="table table-hover mb-0 align-middle">
-        <thead class="table-light">
-          <tr>
-            <th>User</th>
-            <th>Email</th>
-            <th style="width: 220px;">Vai trò</th>
-            <th style="width: 140px;" class="text-end">Thao tác</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for c in collaborators %}
-          <tr>
-            <td>
-              <div class="fw-semibold">{{ c.user.username }}</div>
-              {% if c.user_id == survey.creator_id %}
-                <span class="badge bg-success">Creator</span>
-              {% endif %}
-            </td>
-            <td class="text-muted">{{ c.user.email|default:"-" }}</td>
-            <td>
-              {% if c.user_id == survey.creator_id %}
-                <span class="badge bg-warning text-dark">Owner</span>
-              {% else %}
-              <form method="post" class="d-flex gap-2">
-                {% csrf_token %}
-                <input type="hidden" name="action" value="update">
-                <input type="hidden" name="collab_id" value="{{ c.id }}">
-                <select name="role" class="form-select form-select-sm">
-                  <option value="{{ ROLE_VIEWER }}" {% if c.role == ROLE_VIEWER %}selected{% endif %}>Viewer</option>
-                  <option value="{{ ROLE_EDITOR }}" {% if c.role == ROLE_EDITOR %}selected{% endif %}>Editor</option>
-                  <option value="{{ ROLE_OWNER }}" {% if c.role == ROLE_OWNER %}selected{% endif %}>Owner</option>
-                </select>
-                <button type="submit" class="btn btn-sm btn-outline-primary">Cập nhật</button>
-              </form>
-              {% endif %}
-            </td>
-            <td class="text-end">
-              {% if c.user_id != survey.creator_id %}
-              <form method="post" onsubmit="return confirm('Xóa cộng tác viên này?');" class="d-inline">
-                {% csrf_token %}
-                <input type="hidden" name="action" value="remove">
-                <input type="hidden" name="collab_id" value="{{ c.id }}">
-                <button type="submit" class="btn btn-sm btn-outline-danger">
-                  <i class="bi bi-trash"></i> Xóa
-                </button>
-              </form>
-              {% else %}
-              <span class="text-muted small">—</span>
-              {% endif %}
-            </td>
-          </tr>
-          {% empty %}
-          <tr>
-            <td colspan="4" class="text-center text-muted py-4">Chưa có cộng tác viên.</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+    {% if add_form.errors or action_error %}
+    <div class="alert alert-danger collaborator-error-summary" id="collaborator-errors" role="alert" tabindex="-1" aria-labelledby="collaborator-errors-title">
+        <h2 class="h5" id="collaborator-errors-title"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> Chưa hoàn tất thao tác</h2>
+        <p>Vui lòng kiểm tra thông tin bên dưới rồi thử lại.</p>
+        <ul class="mb-0">
+            {% for error in add_form.user.errors %}<li><a href="#id_user">Username hoặc email: {{ error }}</a></li>{% endfor %}
+            {% for error in add_form.role.errors %}<li><a href="#id_role">Vai trò: {{ error }}</a></li>{% endfor %}
+            {% for error in add_form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+            {% if action_error %}<li>{{ action_error }}</li>{% endif %}
+        </ul>
     </div>
-  </div>
+    {% endif %}
+
+    <section class="card mb-4 collaborator-creator" aria-labelledby="collaborator-creator-title">
+        <div class="card-header"><h2 class="h5 mb-0" id="collaborator-creator-title"><i class="bi bi-person-lock" aria-hidden="true"></i> Chủ khảo sát</h2></div>
+        <div class="card-body">
+            <div class="collaborator-identity">
+                <p class="fw-semibold mb-1">{{ survey.creator.username }}</p>
+                <p class="text-muted mb-2">Email: {{ survey.creator.email|default:"Chưa có email" }}</p>
+                <div class="collaborator-badges">
+                    <span class="badge text-bg-primary">Owner · Người tạo khảo sát</span>
+                    {% if not survey.creator.is_active %}<span class="badge text-bg-secondary">Tài khoản ngừng hoạt động</span>{% endif %}
+                </div>
+            </div>
+            <p class="text-muted small mt-3 mb-0">Người tạo khảo sát luôn giữ vai trò Owner. Không thể thay đổi vai trò hoặc xóa người tạo khỏi khảo sát tại đây.</p>
+        </div>
+    </section>
+
+    <section class="card mb-4" aria-labelledby="collaborator-add-title">
+        <div class="card-header"><h2 class="h5 mb-0" id="collaborator-add-title"><i class="bi bi-person-plus" aria-hidden="true"></i> Thêm cộng tác viên</h2></div>
+        <div class="card-body">
+            <form method="post" class="collaborator-add-form" novalidate aria-labelledby="collaborator-add-title">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add">
+                <div class="collaborator-user-field">
+                    <label for="id_user" class="form-label">Username hoặc email</label>
+                    <input type="text" name="user" id="id_user" class="form-control{% if add_form.user.errors %} is-invalid{% endif %}" value="{{ add_form.user.value|default_if_none:'' }}" autocomplete="off" required{% if add_form.user.field.max_length %} maxlength="{{ add_form.user.field.max_length }}"{% endif %} aria-describedby="collaborator-user-help{% if add_form.user.errors %} id_user_errors{% endif %}"{% if add_form.user.errors %} aria-invalid="true"{% endif %}>
+                    <p class="form-text" id="collaborator-user-help">Nhập username chính xác hoặc email của tài khoản đang hoạt động. Nếu email dùng cho nhiều tài khoản, hãy nhập username.</p>
+                    {% if add_form.user.errors %}<ul class="collaborator-field-errors text-danger" id="id_user_errors">{% for error in add_form.user.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+                </div>
+                <div>
+                    <label for="id_role" class="form-label">Vai trò</label>
+                    <select name="role" id="id_role" class="form-select{% if add_form.role.errors %} is-invalid{% endif %}" required aria-describedby="collaborator-role-help{% if add_form.role.errors %} id_role_errors{% endif %}"{% if add_form.role.errors %} aria-invalid="true"{% endif %}>
+                        {% for role_value, role_label in add_form.role.field.choices %}
+                        <option value="{{ role_value }}"{% if add_form.role.errors %}{% if role_value == ROLE_VIEWER %} selected{% endif %}{% elif add_form.role.value == role_value %} selected{% elif not add_form.is_bound and not add_form.role.value and role_value == ROLE_VIEWER %} selected{% endif %}>{{ role_label }}</option>
+                        {% endfor %}
+                    </select>
+                    <p class="form-text" id="collaborator-role-help">Quyền của từng vai trò được giải thích bên dưới.</p>
+                    {% if add_form.role.errors %}<ul class="collaborator-field-errors text-danger" id="id_role_errors">{% for error in add_form.role.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+                </div>
+                <button class="btn btn-primary collaborator-add-submit" type="submit"><i class="bi bi-person-plus" aria-hidden="true"></i> Thêm cộng tác viên</button>
+            </form>
+            <p class="text-muted mt-3 mb-0">Người đã có trong danh sách sẽ không được thêm lại. Để đổi quyền, dùng nút <strong>Cập nhật vai trò</strong> ở mục của người đó.</p>
+            <dl class="collaborator-role-guide mt-3 mb-0" aria-label="Quyền của các vai trò">
+                <div><dt>Viewer · Người xem</dt><dd>Xem nội dung khảo sát, kết quả và xuất dữ liệu; không chỉnh sửa.</dd></div>
+                <div><dt>Editor · Người chỉnh sửa</dt><dd>Chỉnh sửa câu hỏi và lựa chọn, xem kết quả và xuất dữ liệu; không xuất bản, xóa khảo sát hoặc quản lý cộng tác viên.</dd></div>
+                <div><dt>Owner · Người quản lý</dt><dd>Chỉnh sửa, xuất bản, xóa khảo sát và quản lý cộng tác viên, bao gồm cấp quyền Owner cho người khác.</dd></div>
+            </dl>
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="collaborator-list-title">
+        <div class="card-header"><h2 class="h5 mb-0" id="collaborator-list-title"><i class="bi bi-person-lines-fill" aria-hidden="true"></i> Danh sách cộng tác viên</h2></div>
+        <div class="card-body">
+            <form method="get" action="{% url 'surveys:survey_collaborators' survey.pk %}" class="management-filters collaborator-filters" role="search" aria-label="Tìm và lọc cộng tác viên">
+                <div>
+                    <label for="collaborator-search" class="form-label">Tìm cộng tác viên</label>
+                    <input type="search" id="collaborator-search" name="q" class="form-control" value="{{ search_query }}" placeholder="Username hoặc email" maxlength="200">
+                </div>
+                <div>
+                    <label for="collaborator-role-filter" class="form-label">Lọc theo vai trò</label>
+                    <select id="collaborator-role-filter" name="role" class="form-select">
+                        <option value="all"{% if role_filter == 'all' %} selected{% endif %}>Tất cả vai trò</option>
+                        <option value="{{ ROLE_OWNER }}"{% if role_filter == ROLE_OWNER %} selected{% endif %}>Owner · Người quản lý</option>
+                        <option value="{{ ROLE_EDITOR }}"{% if role_filter == ROLE_EDITOR %} selected{% endif %}>Editor · Người chỉnh sửa</option>
+                        <option value="{{ ROLE_VIEWER }}"{% if role_filter == ROLE_VIEWER %} selected{% endif %}>Viewer · Người xem</option>
+                    </select>
+                </div>
+                <div class="management-filter-actions">
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-search" aria-hidden="true"></i> Tìm kiếm</button>
+                    <a href="{% url 'surveys:survey_collaborators' survey.pk %}" class="btn btn-outline-secondary">Đặt lại</a>
+                </div>
+            </form>
+
+            <p class="text-muted collaborator-result-count"><strong class="text-body">{{ result_count }}</strong> / {{ total_collaborators }} cộng tác viên{% if search_query %} khớp với <strong class="text-body">“{{ search_query }}”</strong>{% endif %}. Chủ khảo sát được hiển thị riêng ở trên.</p>
+
+            {% if collaborators %}
+            <div class="collaborator-list">
+                {% for c in collaborators %}
+                <article class="collaborator-row" aria-labelledby="collaborator-name-{{ c.id }}">
+                    <div class="collaborator-identity">
+                        <h3 class="h6 mb-1" id="collaborator-name-{{ c.id }}">{{ c.user.username }}</h3>
+                        <p class="text-muted mb-2">Email: {{ c.user.email|default:"Chưa có email" }}</p>
+                        <div class="collaborator-badges">
+                            <span class="badge text-bg-light border">{% if c.role == ROLE_OWNER %}Owner{% elif c.role == ROLE_EDITOR %}Editor{% else %}Viewer{% endif %}</span>
+                            {% if not c.user.is_active %}<span class="badge text-bg-secondary">Tài khoản ngừng hoạt động</span>{% endif %}
+                        </div>
+                    </div>
+                    <form method="post" class="collaborator-update-form" aria-label="Cập nhật vai trò cho {{ c.user.username }}">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="update">
+                        <input type="hidden" name="collab_id" value="{{ c.id }}">
+                        <label for="collaborator-role-{{ c.id }}" class="form-label">Vai trò của {{ c.user.username }}</label>
+                        <div class="collaborator-update-controls">
+                            <select name="role" id="collaborator-role-{{ c.id }}" class="form-select">
+                                <option value="{{ ROLE_VIEWER }}"{% if c.role == ROLE_VIEWER %} selected{% endif %}>Viewer</option>
+                                <option value="{{ ROLE_EDITOR }}"{% if c.role == ROLE_EDITOR %} selected{% endif %}>Editor</option>
+                                <option value="{{ ROLE_OWNER }}"{% if c.role == ROLE_OWNER %} selected{% endif %}>Owner</option>
+                            </select>
+                            <button type="submit" class="btn btn-outline-primary" aria-label="Cập nhật vai trò cho {{ c.user.username }}">Cập nhật vai trò</button>
+                        </div>
+                    </form>
+                    <form method="post" class="collaborator-remove-form" data-username="{{ c.user.username }}" onsubmit="return confirm('Xóa cộng tác viên ' + this.dataset.username + ' khỏi khảo sát?');">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="remove">
+                        <input type="hidden" name="collab_id" value="{{ c.id }}">
+                        <button type="submit" class="btn btn-outline-danger" aria-label="Xóa cộng tác viên {{ c.user.username }}"><i class="bi bi-trash" aria-hidden="true"></i> Xóa</button>
+                    </form>
+                </article>
+                {% endfor %}
+            </div>
+            {% if is_paginated %}
+            <nav class="management-pagination" aria-label="Phân trang cộng tác viên">
+                {% if page_obj.has_previous %}<a class="btn btn-outline-secondary" href="?{% if pagination_query %}{{ pagination_query }}&amp;{% endif %}page={{ page_obj.previous_page_number }}" rel="prev"><i class="bi bi-chevron-left" aria-hidden="true"></i> Trước</a>{% else %}<span class="btn btn-outline-secondary disabled" aria-disabled="true"><i class="bi bi-chevron-left" aria-hidden="true"></i> Trước</span>{% endif %}
+                <span class="management-page-number" aria-current="page">Trang {{ page_obj.number }} / {{ paginator.num_pages }}</span>
+                {% if page_obj.has_next %}<a class="btn btn-outline-secondary" href="?{% if pagination_query %}{{ pagination_query }}&amp;{% endif %}page={{ page_obj.next_page_number }}" rel="next">Sau <i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% else %}<span class="btn btn-outline-secondary disabled" aria-disabled="true">Sau <i class="bi bi-chevron-right" aria-hidden="true"></i></span>{% endif %}
+            </nav>
+            {% endif %}
+            {% else %}
+            <div class="collaborator-empty">
+                {% if search_query or role_filter != 'all' %}
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <h3 class="h5">Không tìm thấy cộng tác viên phù hợp</h3>
+                <p class="text-muted">Thử username, email hoặc vai trò khác. Chủ khảo sát luôn được hiển thị riêng.</p>
+                <a href="{% url 'surveys:survey_collaborators' survey.pk %}" class="btn btn-outline-primary">Xem tất cả cộng tác viên</a>
+                {% else %}
+                <i class="bi bi-people" aria-hidden="true"></i>
+                <h3 class="h5">Chưa có cộng tác viên</h3>
+                <p class="text-muted mb-0">Bạn có thể thêm một tài khoản đang hoạt động bằng biểu mẫu phía trên.</p>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </section>
 </div>
 {% endblock %}
 
-
+{% block extra_js %}
+<script>
+    document.getElementById('collaborator-errors')?.focus();
+</script>
+{% endblock %}

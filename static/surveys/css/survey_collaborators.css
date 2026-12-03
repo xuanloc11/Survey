@@ -1,0 +1,183 @@
+/* Collaborators extend the shared management layout and Bootstrap theme. */
+.survey-collaborators-page .main-container {
+    margin-inline: auto;
+}
+
+.survey-collaborators {
+    overflow-wrap: anywhere;
+}
+
+.survey-collaborators :is(.card, .btn):hover {
+    transform: none;
+}
+
+.survey-collaborators :is(h1, h2, h3) {
+    line-height: 1.5;
+}
+
+.survey-collaborators :is(input, select) {
+    width: 100%;
+    max-width: 100%;
+    min-height: 2.75rem;
+    font-size: 1rem;
+}
+
+.survey-collaborators .btn {
+    min-width: 2.75rem;
+    max-width: 100%;
+    margin: 0;
+}
+
+.survey-collaborators .badge {
+    max-width: 100%;
+    white-space: normal;
+    line-height: 1.5;
+    text-align: start;
+}
+
+.collaborator-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.collaborator-add-form,
+.collaborator-role-guide,
+.collaborator-row,
+.collaborator-update-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+}
+
+.collaborator-add-form {
+    align-items: start;
+}
+
+.collaborator-add-submit {
+    align-self: start;
+}
+
+.survey-collaborators .form-text {
+    font-size: 0.875rem;
+    line-height: 1.5;
+    margin-bottom: 0;
+}
+
+.collaborator-role-guide {
+    padding-top: 1rem;
+    border-top: 1px solid var(--bs-border-color);
+}
+
+.collaborator-role-guide dd {
+    margin: 0.25rem 0 0;
+    color: var(--bs-secondary-color);
+    font-size: 0.875rem;
+}
+
+.collaborator-row {
+    padding-block: 1.25rem;
+    border-top: 1px solid var(--bs-border-color);
+}
+
+.collaborator-row:first-child {
+    border-top: 0;
+    padding-top: 0;
+}
+
+.collaborator-row:last-child {
+    padding-bottom: 0;
+}
+
+.collaborator-remove-form {
+    align-self: end;
+}
+
+.collaborator-field-errors {
+    padding-left: 1.25rem;
+    margin: 0.5rem 0 0;
+}
+
+.collaborator-error-summary a {
+    color: inherit;
+    font-weight: 600;
+    text-underline-offset: 0.2em;
+}
+
+.collaborator-error-summary li + li {
+    margin-top: 0.5rem;
+}
+
+.collaborator-error-summary:focus {
+    outline: 0.1875rem solid var(--primary-dark);
+    outline-offset: 0.1875rem;
+}
+
+.survey-collaborators :is(input, select),
+.collaborator-error-summary {
+    scroll-margin-top: 6rem;
+}
+
+.collaborator-empty {
+    display: grid;
+    justify-items: start;
+    gap: 0.75rem;
+    padding-block: 1rem;
+}
+
+.collaborator-empty > .bi {
+    color: var(--primary-dark);
+    font-size: 2rem;
+}
+
+.collaborator-empty :is(h3, p) {
+    margin: 0;
+}
+
+@media (min-width: 576px) {
+    .collaborator-add-form {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .collaborator-user-field {
+        grid-column: 1 / -1;
+    }
+
+    .collaborator-add-submit {
+        align-self: start;
+        margin-top: 2rem !important;
+    }
+
+    .collaborator-update-controls {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0.5rem;
+    }
+
+    .collaborator-update-controls .btn,
+    .collaborator-remove-form .btn {
+        width: auto;
+    }
+
+    .survey-collaborators .collaborator-filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 992px) {
+    .collaborator-add-form {
+        grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto;
+    }
+
+    .collaborator-user-field {
+        grid-column: auto;
+    }
+
+    .collaborator-role-guide {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .collaborator-row {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) auto;
+        align-items: center;
+    }
+}
