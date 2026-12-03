@@ -1,148 +1,86 @@
 {% extends 'base.html' %}
+{% load static tz %}
 
-{% block title %}Xem lại câu trả lời - {{ survey.title }}{% endblock %}
-
-{% block content %}
-<div class="card">
-    <div class="card-header">
-        <div class="d-flex justify-content-between align-items-center">
-            <h3 class="mb-0">
-                <i class="bi bi-check-circle-fill text-success"></i> Đã gửi thành công!
-            </h3>
-        </div>
-    </div>
-    <div class="card-body">
-        <div class="alert alert-success mb-4">
-            <h5 class="alert-heading">
-                <i class="bi bi-check-circle"></i> Cảm ơn bạn đã tham gia khảo sát!
-            </h5>
-            <p class="mb-0">Câu trả lời của bạn đã được ghi nhận. Dưới đây là tóm tắt các câu trả lời bạn đã chọn.</p>
-        </div>
-
-        <h4 class="mb-4">{{ survey.title }}</h4>
-        {% if survey.description %}
-        <p class="text-muted mb-4">{{ survey.description }}</p>
-        {% endif %}
-
-        <hr class="my-4">
-
-        {% for item in questions_with_answers %}
-        <div class="card mb-4 border-start border-primary border-4">
-            <div class="card-body">
-                <h5 class="mb-3">
-                    <i class="bi bi-question-circle text-primary"></i> 
-                    {{ item.question.text }}
-                    {% if item.question.is_required %}
-                    <span class="badge bg-danger">Bắt buộc</span>
-                    {% endif %}
-                </h5>
-
-                {% if item.question.question_type == 'text' %}
-                    <div class="alert alert-light mb-0">
-                        <strong><i class="bi bi-chat-left-text"></i> Câu trả lời của bạn:</strong>
-                        <p class="mb-0 mt-2" style="white-space: pre-wrap;">{{ item.answer|default:"(Không có câu trả lời)" }}</p>
-                    </div>
-                {% elif item.question.question_type == 'single' %}
-                    <div class="mb-2">
-                        <strong><i class="bi bi-check-circle"></i> Lựa chọn của bạn:</strong>
-                    </div>
-                    {% if item.question.options %}
-                        {% for choice in item.question.options %}
-                        <div class="form-check mb-2 {% if choice == item.answer %}bg-light border border-primary rounded p-3{% else %}ps-3{% endif %}">
-                            <input class="form-check-input" type="radio" disabled {% if choice == item.answer %}checked{% endif %}>
-                            <label class="form-check-label {% if choice == item.answer %}fw-bold text-primary{% endif %}">
-                                {{ choice }}
-                                {% if choice == item.answer %}
-                                <i class="bi bi-check-circle-fill text-primary ms-2"></i>
-                                {% endif %}
-                            </label>
-                        </div>
-                        {% endfor %}
-                    {% endif %}
-                {% elif item.question.question_type == 'multiple' %}
-                    <div class="mb-2">
-                        <strong><i class="bi bi-check-square"></i> Các lựa chọn của bạn:</strong>
-                    </div>
-                    {% if item.question.options %}
-                        {% for choice in item.question.options %}
-                        <div class="form-check mb-2 {% if choice in item.answer %}bg-light border border-primary rounded p-3{% else %}ps-3{% endif %}">
-                            <input class="form-check-input" type="checkbox" disabled {% if choice in item.answer %}checked{% endif %}>
-                            <label class="form-check-label {% if choice in item.answer %}fw-bold text-primary{% endif %}">
-                                {{ choice }}
-                                {% if choice in item.answer %}
-                                <i class="bi bi-check-circle-fill text-primary ms-2"></i>
-                                {% endif %}
-                            </label>
-                        </div>
-                        {% endfor %}
-                    {% endif %}
-                {% elif item.question.question_type == 'upload' %}
-                    <div class="mb-2">
-                        <strong><i class="bi bi-paperclip"></i> Tệp bạn đã tải lên:</strong>
-                    </div>
-                    {% if item.attachment %}
-                        {% if item.is_image %}
-                            <div class="text-center mb-2">
-                                <img src="{{ item.attachment.file.url }}" alt="{{ item.question.text }}" class="img-fluid rounded" style="max-height: 420px;">
-                            </div>
-                        {% elif item.is_video %}
-                            <div class="mb-2">
-                                <video controls class="w-100 rounded" style="max-height: 520px;">
-                                    <source src="{{ item.attachment.file.url }}" type="{{ item.attachment.content_type }}">
-                                </video>
-                            </div>
-                        {% endif %}
-                        <a class="btn btn-outline-primary btn-sm" href="{{ item.attachment.file.url }}" target="_blank" rel="noopener">
-                            <i class="bi bi-download"></i> Tải/Xem file ({{ item.attachment.original_name|default:item.answer }})
-                        </a>
-                    {% else %}
-                        <div class="alert alert-warning mb-0">
-                            (Không có tệp được tải lên)
-                        </div>
-                    {% endif %}
-                {% endif %}
-            </div>
-        </div>
-        {% empty %}
-        <div class="alert alert-info">
-            <i class="bi bi-info-circle"></i> Không có câu hỏi nào trong khảo sát này.
-        </div>
-        {% endfor %}
-
-        <hr class="my-4">
-
-        <div class="d-flex justify-content-between align-items-center">
-            <div class="text-muted small">
-                <i class="bi bi-clock"></i> Thời gian gửi: {{ response.submitted_at|date:"d/m/Y H:i" }}
-            </div>
-            <div>
-                {% if survey.creator == request.user %}
-                <a href="{% url 'surveys:survey_results' pk=survey.pk %}" class="btn btn-primary">
-                    <i class="bi bi-bar-chart"></i> Xem kết quả
-                </a>
-                {% else %}
-                <a href="{% url 'surveys:survey_detail' pk=survey.pk %}" class="btn btn-primary">
-                    <i class="bi bi-arrow-left"></i> Quay lại
-                </a>
-                {% endif %}
-            </div>
-        </div>
-    </div>
-</div>
-
-<style>
-.border-start {
-    border-left-width: 4px !important;
-}
-
-.form-check-input:disabled {
-    opacity: 0.7;
-}
-
-.card-body .alert-light {
-    background-color: #f8f9fa;
-    border: 1px solid #dee2e6;
-}
-</style>
+{% block title %}{% if is_own_response %}Câu trả lời của bạn{% else %}Chi tiết phản hồi #{{ response.id }}{% endif %} - {{ survey.title }}{% endblock %}
+{% block body_class %}survey-review-page{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'surveys/css/survey_review.css' %}">
 {% endblock %}
 
+{% block content %}
+<article class="survey-review">
+    <header class="review-header">
+        <p class="review-eyebrow"><i class="bi bi-chat-square-text" aria-hidden="true"></i> Xem lại phản hồi</p>
+        <h1>{% if is_own_response %}Câu trả lời của bạn{% else %}Chi tiết phản hồi #{{ response.id }}{% endif %}</h1>
+        <p class="review-survey-title">{{ survey.title }}</p>
+        <p class="review-submitted text-muted mb-0">
+            {% if is_own_response %}<span>Phản hồi #{{ response.id }}</span>{% endif %}
+            <span><i class="bi bi-clock" aria-hidden="true"></i> Đã gửi lúc <time datetime="{{ response.submitted_at|date:'c' }}">{{ response.submitted_at|localtime|date:"d/m/Y H:i" }}</time></span>
+        </p>
+    </header>
+
+    {% if is_own_response %}
+    <div class="alert alert-success review-confirmation" role="status">
+        <h2 class="h5"><i class="bi bi-check-circle" aria-hidden="true"></i> Phản hồi của bạn đã được ghi nhận</h2>
+        <p class="mb-0">Dưới đây là các câu trả lời đã lưu trong phản hồi của bạn.</p>
+    </div>
+    {% if anonymous_receipt %}
+    <aside class="alert alert-info review-receipt" aria-labelledby="review-receipt-heading">
+        <h2 class="h6" id="review-receipt-heading"><i class="bi bi-info-circle" aria-hidden="true"></i> Giữ phiên để xem lại</h2>
+        <p class="mb-0">Bạn cần dùng cùng trình duyệt và phiên đã gửi để xem lại phản hồi không gắn tài khoản này. Xóa cookie hoặc dữ liệu phiên sẽ làm mất quyền xem lại bằng liên kết này.</p>
+    </aside>
+    {% endif %}
+    {% else %}
+    <p class="review-intro text-muted">Nội dung dưới đây là các câu trả lời đã lưu trong phản hồi này.</p>
+    {% endif %}
+
+    <div class="review-answers">
+        {% for item in questions_with_answers %}
+        <section class="review-answer" aria-labelledby="review-question-{{ item.question.pk }}">
+            <h2 class="review-question" id="review-question-{{ item.question.pk }}"><span class="review-question-number">Câu {{ forloop.counter }}</span> {{ item.question.text }}</h2>
+            {% if not item.is_answered %}
+            <p class="review-unanswered text-muted mb-0"><i class="bi bi-dash-circle" aria-hidden="true"></i> Chưa trả lời.</p>
+            {% elif item.question.question_type == 'single' or item.question.question_type == 'multiple' %}
+            <p class="review-answer-label text-muted">Lựa chọn đã lưu</p>
+            <ul class="review-selections">
+                {% for choice in item.selected_answers %}
+                <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i><span>{{ choice|default:"(Lựa chọn trống)" }}</span></li>
+                {% empty %}
+                <li><span class="text-muted">Không có lựa chọn được lưu.</span></li>
+                {% endfor %}
+            </ul>
+            {% elif item.question.question_type == 'upload' %}
+                {% if item.attachment %}
+                <figure class="review-attachment">
+                    {% if item.is_image %}
+                    <img src="{{ item.attachment.file.url }}" alt="Tệp ảnh đính kèm cho câu hỏi: {{ item.question.text }}" class="review-media" loading="lazy">
+                    {% elif item.is_video %}
+                    <video controls preload="metadata" class="review-media">
+                        <source src="{{ item.attachment.file.url }}" type="{{ item.attachment.content_type }}">
+                        Trình duyệt không hỗ trợ phát video. Bạn có thể mở tệp bằng liên kết bên dưới.
+                    </video>
+                    {% endif %}
+                    <figcaption><i class="bi bi-paperclip" aria-hidden="true"></i> {{ item.attachment.original_name|default:item.attachment.file.name }}</figcaption>
+                </figure>
+                <a class="btn btn-outline-primary review-file-link" href="{{ item.attachment.file.url }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Mở tệp<span class="visually-hidden"> cho câu {{ forloop.counter }} (mở trong thẻ mới)</span></a>
+                {% else %}
+                <p class="review-unanswered text-muted mb-0">Không có tệp đính kèm để hiển thị.</p>
+                {% endif %}
+            {% else %}
+            <div class="review-answer-text">{{ item.answer }}</div>
+            {% endif %}
+        </section>
+        {% empty %}
+        <div class="review-empty">
+            <i class="bi bi-chat-square" aria-hidden="true"></i>
+            <h2 class="h5">Không có câu trả lời để hiển thị</h2>
+            <p class="text-muted mb-0">Phản hồi này hiện không có câu hỏi nhận câu trả lời để xem lại.</p>
+        </div>
+        {% endfor %}
+    </div>
+
+    <footer class="review-footer">
+        <a href="{{ back_url }}" class="btn btn-primary"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{ back_label }}</a>
+    </footer>
+</article>
+{% endblock %}

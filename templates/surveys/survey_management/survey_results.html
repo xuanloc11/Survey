@@ -200,6 +200,9 @@
                     <div><dt>Câu trả lời</dt><dd class="text-muted">Khảo sát chưa có câu hỏi nhận câu trả lời.</dd></div>
                     {% endfor %}
                 </dl>
+                <div class="px-3 pb-3">
+                    <a class="btn btn-outline-primary" href="{% url 'surveys:survey_review_response' response_id=row.id %}"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Xem chi tiết phản hồi #{{ row.id }}</a>
+                </div>
             </details>
             {% empty %}
             <div class="results-empty-state">

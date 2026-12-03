@@ -13,12 +13,16 @@ from django.urls import reverse
 from django.core import signing
 from django.core.mail import send_mail
 from django.db import transaction
-from django.http import HttpResponseForbidden
+from django.http import HttpResponseForbidden, HttpResponseNotFound
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
 from ..forms import ResponseForm
 from ..models import Survey, Response, ResponseAttachment
 from ..permissions import get_survey_access
+from ..response_access import (
+    has_anonymous_response_receipt, remember_anonymous_response, valid_response_id,
+)
 from ..tokens import parse_survey_token
 from .utils import get_client_ip
 
@@ -97,6 +101,7 @@ def _save_survey_response(request, survey, form):
         raise
 
 
+@never_cache
 def survey_take(request, pk):
     survey = get_object_or_404(Survey, pk=pk)
     session_key = f'survey_access_{survey.id}'
@@ -184,61 +189,36 @@ def survey_take(request, pk):
 
     if request.user.is_authenticated:
         existing_response = Response.objects.filter(survey=survey, respondent=request.user).first()
-        if existing_response:
+        if existing_response and survey.one_response_only:
             if survey.creator == request.user:
                 messages.info(request, 'Bạn đã tham gia khảo sát này rồi!')
                 return redirect('surveys:survey_results', pk=pk)
+            if survey.allow_review_response:
+                messages.info(request, 'Bạn đã tham gia khảo sát này rồi! Đang chuyển đến xem lại câu trả lời của bạn.')
+                return redirect('surveys:survey_review_response', response_id=existing_response.id)
+            elif survey.send_confirmation_email:
+                messages.info(request, 'Bạn đã tham gia khảo sát này rồi!')
+                return redirect('surveys:survey_thankyou', pk=pk)
             else:
-                if not survey.one_response_only:
-                    pass
-                else:
-                    if survey.allow_review_response:
-                        messages.info(request, 'Bạn đã tham gia khảo sát này rồi! Đang chuyển đến xem lại câu trả lời của bạn.')
-                        return redirect('surveys:survey_review_response', response_id=existing_response.id)
-                    elif not survey.allow_review_response and survey.send_confirmation_email:
-                        messages.info(request, 'Bạn đã tham gia khảo sát này rồi!')
-                        return redirect('surveys:survey_thankyou', pk=pk)
-                    else:
-                        messages.info(request, 'Bạn đã tham gia khảo sát này rồi!')
-                        return redirect('surveys:survey_detail', pk=pk)
+                messages.info(request, 'Bạn đã tham gia khảo sát này rồi!')
+                return redirect('surveys:survey_detail', pk=pk)
     else:
-        if request.session.get(done_session_key):
+        if request.session.get(done_session_key) and survey.one_response_only:
             response_id_key = f'survey_response_{survey.id}'
             response_id = request.session.get(response_id_key)
-
-            if not survey.one_response_only:
-                pass
-            else:
-                if response_id:
-                    if survey.allow_review_response:
-                        messages.info(request, 'Bạn đã tham gia khảo sát này rồi! Đang chuyển đến xem lại câu trả lời của bạn.')
-                        return redirect('surveys:survey_review_response', response_id=response_id)
-                    elif not survey.allow_review_response and survey.send_confirmation_email:
-                        messages.info(request, 'Bạn đã tham gia khảo sát này rồi!')
-                        return redirect('surveys:survey_thankyou', pk=pk)
-
-                messages.info(request, 'Bạn đã tham gia khảo sát này rồi từ thiết bị này!')
-                return redirect('surveys:survey_detail', pk=pk)
-
-        client_ip = get_client_ip(request)
-        existing_response_ip = Response.objects.filter(
-            survey=survey,
-            respondent__isnull=True,
-            ip_address=client_ip
-        ).first()
-        if existing_response_ip:
-            if not survey.one_response_only:
-                pass
-            else:
+            own_response = (
+                survey.responses.filter(pk=response_id, respondent__isnull=True).first()
+                if valid_response_id(response_id) else None
+            )
+            if own_response and has_anonymous_response_receipt(request, own_response):
                 if survey.allow_review_response:
                     messages.info(request, 'Bạn đã tham gia khảo sát này rồi! Đang chuyển đến xem lại câu trả lời của bạn.')
-                    return redirect('surveys:survey_review_response', response_id=existing_response_ip.id)
+                    return redirect('surveys:survey_review_response', response_id=own_response.pk)
                 elif not survey.allow_review_response and survey.send_confirmation_email:
                     messages.info(request, 'Bạn đã tham gia khảo sát này rồi!')
                     return redirect('surveys:survey_thankyou', pk=pk)
-                else:
-                    messages.info(request, 'Bạn đã tham gia khảo sát này rồi từ thiết bị này!')
-                    return redirect('surveys:survey_detail', pk=pk)
+            messages.info(request, 'Bạn đã tham gia khảo sát này rồi từ phiên trình duyệt này!')
+            return redirect('surveys:survey_detail', pk=pk)
 
     questions = list(survey.questions.order_by('order', 'pk'))
     form = ResponseForm(
@@ -284,6 +264,7 @@ def survey_take(request, pk):
         request.session[done_session_key] = True
         response_id_key = f'survey_response_{survey.id}'
         request.session[response_id_key] = response.id
+        remember_anonymous_response(request, response)
 
         messages.success(request, 'Cảm ơn bạn đã tham gia khảo sát!')
 
@@ -354,27 +335,29 @@ def survey_edit_token(request, token):
     return redirect('surveys:survey_detail', pk=pk)
 
 
+@never_cache
+@require_GET
 def survey_review_response(request, response_id):
-    response = get_object_or_404(Response, pk=response_id)
+    if not valid_response_id(response_id):
+        return HttpResponseNotFound('Không tìm thấy phản hồi.')
+    response = Response.objects.select_related('survey', 'survey__creator').filter(
+        pk=response_id, survey__is_deleted=False,
+    ).first()
+    if response is None:
+        return HttpResponseNotFound('Không tìm thấy phản hồi.')
     survey = response.survey
+    can_view_results = get_survey_access(request.user, survey).can_view_results
+    anonymous_receipt = has_anonymous_response_receipt(request, response)
+    is_own_response = anonymous_receipt or (
+        request.user.is_authenticated and response.respondent_id == request.user.pk
+    )
+    if not can_view_results and not (survey.allow_review_response and is_own_response):
+        return HttpResponseNotFound('Không tìm thấy phản hồi.')
 
-    if not survey.allow_review_response:
-        if request.user != survey.creator:
-            messages.error(request, 'Khảo sát này không cho phép xem lại câu trả lời.')
-            return redirect('surveys:survey_detail', pk=survey.pk)
-
-    if request.user.is_authenticated:
-        if response.respondent != request.user and survey.creator != request.user:
-            messages.error(request, 'Bạn không có quyền xem câu trả lời này.')
-            return redirect('surveys:home')
-    else:
-        client_ip = get_client_ip(request)
-        if response.respondent is not None or response.ip_address != client_ip:
-            messages.error(request, 'Bạn không có quyền xem câu trả lời này.')
-            return redirect('surveys:home')
-
-    questions = survey.questions.all()
-    response_data = response.response_data or {}
+    questions = survey.questions.filter(
+        question_type__in=['text', 'single', 'multiple', 'upload'],
+    ).order_by('order', 'pk')
+    response_data = response.response_data if isinstance(response.response_data, dict) else {}
 
     attachments = (
         ResponseAttachment.objects
@@ -385,16 +368,29 @@ def survey_review_response(request, response_id):
 
     questions_with_answers = []
     for question in questions:
+        value = response_data.get(str(question.pk))
         if question.question_type in ['text', 'single', 'multiple']:
-            answer = response_data.get(str(question.id))
-            questions_with_answers.append({'question': question, 'answer': answer})
+            answer = value if isinstance(value, str) else ''
+            selected_answers = []
+            if question.question_type == 'single' and isinstance(value, str):
+                selected_answers = [value]
+            elif question.question_type == 'multiple' and isinstance(value, list):
+                selected_answers = list(dict.fromkeys(item for item in value if isinstance(item, str)))
+            questions_with_answers.append({
+                'question': question, 'answer': answer,
+                'selected_answers': selected_answers,
+                'is_answered': bool(answer.strip()) if question.question_type == 'text' else bool(selected_answers),
+            })
         elif question.question_type == 'upload':
             att = attachments_by_qid.get(question.id)
+            if att and not att.file:
+                att = None
             is_image = bool(att and (att.content_type or "").startswith("image/"))
             is_video = bool(att and (att.content_type or "").startswith("video/"))
             questions_with_answers.append({
                 'question': question,
-                'answer': response_data.get(str(question.id)),
+                'answer': value if isinstance(value, str) else '',
+                'is_answered': bool(att and att.file) or bool(isinstance(value, str) and value.strip()),
                 'attachment': att,
                 'is_image': is_image,
                 'is_video': is_video,
@@ -404,6 +400,11 @@ def survey_review_response(request, response_id):
         'survey': survey,
         'response': response,
         'questions_with_answers': questions_with_answers,
+        'can_view_results': can_view_results,
+        'is_own_response': is_own_response,
+        'anonymous_receipt': anonymous_receipt,
+        'back_url': reverse('surveys:survey_results', args=[survey.pk]) if can_view_results else reverse('surveys:survey_detail', args=[survey.pk]),
+        'back_label': 'Xem kết quả khảo sát' if can_view_results else 'Quay lại khảo sát',
     })
 
 

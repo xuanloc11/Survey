@@ -43,7 +43,7 @@ class SurveyForm(forms.ModelForm):
             'whitelist_emails': 'Chỉ các email này mới được tham gia và xuất kết quả (để trống nếu không giới hạn).',
             'allow_review_response': 'Cho phép người trả lời xem lại câu trả lời của mình sau khi gửi.',
             'send_confirmation_email': 'Gửi email cảm ơn đến người trả lời (chỉ hoạt động khi TẮT tính năng xem lại câu trả lời).',
-            'one_response_only': 'Mỗi người chỉ được trả lời 1 lần. TẮT để cho phép trả lời nhiều lần.',
+            'one_response_only': 'Mỗi tài khoản chỉ được trả lời 1 lần; người chưa đăng nhập được giới hạn theo phiên trình duyệt. TẮT để cho phép trả lời nhiều lần.',
         }
 
     def __init__(self, *args, **kwargs):
