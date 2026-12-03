@@ -30,6 +30,23 @@
     line-height: 1.4;
 }
 
+.take-preview-banner {
+    padding: 1rem;
+    border: 1px solid #c7d2fe;
+    border-inline-start: 0.25rem solid var(--primary-dark);
+    border-radius: 0.75rem;
+    background: #eef2ff;
+}
+
+.take-preview-banner h2 {
+    color: var(--primary-dark);
+    line-height: 1.5;
+}
+
+.take-preview-banner .btn {
+    max-width: 100%;
+}
+
 .take-question :is(h2, legend) {
     line-height: 1.5;
 }
@@ -42,6 +59,10 @@
 .take-survey :is(input, textarea) {
     max-width: 100%;
     font-size: 1rem;
+}
+
+.take-survey input[type='file'] {
+    min-height: 2.75rem;
 }
 
 .take-survey .btn {
@@ -123,7 +144,8 @@
 
 .take-question,
 .take-captcha,
-.take-error-summary {
+.take-error-summary,
+.take-preview-success {
     scroll-margin-top: 6rem;
 }
 

@@ -19,6 +19,7 @@
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     let structuralPromise = null;
     let structuralBusy = false;
+    let previewNavigationPending = false;
     let failedOperation = null;
     let sortable = null;
     let savedOrder = [];
@@ -228,9 +229,16 @@
     }
 
     async function flushAll() {
-        if (structuralPromise) await structuralPromise;
-        if (operationError.textContent || pendingImage || uncertainCreate || duplicateCreates.size) return false;
-        return flushQuestions();
+        while (true) {
+            if (structuralPromise) await structuralPromise;
+            if (operationError.textContent || pendingImage || uncertainCreate || duplicateCreates.size) return false;
+            if (!await flushQuestions()) return false;
+            // Another action may have started while question saves were awaited.
+            if (structuralPromise) continue;
+            if (operationError.textContent || pendingImage || uncertainCreate || duplicateCreates.size) return false;
+            if (Array.from(states.values()).some((state) => state.inFlight || dirty(state))) continue;
+            return true;
+        }
     }
 
     function lockControls() {
@@ -254,7 +262,7 @@
     }
 
     function structural(label, action, modal = false) {
-        if (structuralBusy) return Promise.resolve(false);
+        if (structuralBusy || previewNavigationPending) return Promise.resolve(false);
         structuralBusy = true;
         const unlock = lockControls();
         failedOperation = null;
@@ -686,7 +694,7 @@
     }
 
     function showAddQuestionForm(defaultType) {
-        if (structuralBusy) return;
+        if (structuralBusy || previewNavigationPending) return;
         if (pendingImage || uncertainCreate) {
             bootstrap.Modal.getOrCreateInstance(modalElement).show();
             return;
@@ -821,6 +829,99 @@
             document.getElementById('questions-tab')?.click();
             document.getElementById('builder-save-panel').scrollIntoView({ block: 'center' });
         }
+    });
+
+    const previewLinks = Array.from(document.querySelectorAll('[data-builder-preview]'));
+
+    function focusBuilderStatus() {
+        document.getElementById('questions-tab')?.click();
+        document.getElementById('builder-save-panel')?.scrollIntoView({ block: 'center' });
+        status.setAttribute('tabindex', '-1');
+        status.focus({ preventScroll: true });
+    }
+
+    async function openPreview(event) {
+        if (event.type === 'auxclick' ? event.button !== 1 : event.button !== 0) return;
+        event.preventDefault();
+        if (previewNavigationPending) return;
+        previewNavigationPending = true;
+        const link = event.currentTarget;
+        const openSeparately = event.button === 1 || event.ctrlKey || event.metaKey || event.shiftKey;
+        let previewWindow = null;
+        if (openSeparately) {
+            // Reserve the tab within the user gesture, before awaiting any saves.
+            try {
+                previewWindow = window.open('about:blank', '_blank');
+                if (previewWindow) {
+                    previewWindow.opener = null;
+                    previewWindow.document.documentElement.lang = 'vi';
+                    previewWindow.document.title = 'Đang chuẩn bị xem trước';
+                    previewWindow.document.body.textContent = 'Đang lưu câu hỏi trước khi mở bản xem trước…';
+                }
+            } catch (_error) { /* A blocked tab is handled after saving. */ }
+        }
+        previewLinks.forEach((item) => {
+            item.setAttribute('aria-busy', 'true');
+            item.setAttribute('aria-disabled', 'true');
+        });
+        let unlockPreview = null;
+        let navigatingInPlace = false;
+        const finishPreview = () => {
+            unlockPreview?.();
+            unlockPreview = null;
+            previewNavigationPending = false;
+            previewLinks.forEach((item) => {
+                item.removeAttribute('aria-busy');
+                item.removeAttribute('aria-disabled');
+            });
+        };
+        try {
+            // Let an existing structural lock restore first, then prevent new
+            // question actions from racing the save drain and navigation.
+            if (structuralPromise) await structuralPromise;
+            unlockPreview = lockControls();
+            const saved = await flushAll();
+            if (!saved || modalDirty) {
+                if (previewWindow && !previewWindow.closed) previewWindow.close();
+                if (modalDirty && saved) {
+                    status.dataset.state = 'dirty';
+                    status.textContent = 'Còn nội dung mới chưa được thêm. Hãy hoàn tất nội dung đó trước khi mở xem trước.';
+                }
+                window.focus();
+                focusBuilderStatus();
+                return;
+            }
+            if (openSeparately) {
+                if (previewWindow) {
+                    // Closing the reserved tab while saving cancels this navigation.
+                    if (!previewWindow.closed) previewWindow.location.replace(link.href);
+                } else {
+                    status.textContent = 'Đã lưu câu hỏi. Trình duyệt đã chặn tab mới; hãy bấm Xem trước để mở trong tab này.';
+                    focusBuilderStatus();
+                }
+            } else {
+                // Keep controls locked until this document leaves. Restoring on
+                // pagehide also leaves a usable builder in the back/forward cache.
+                navigatingInPlace = true;
+                window.addEventListener('pagehide', finishPreview, { once: true });
+                window.location.assign(link.href);
+            }
+        } catch (_error) {
+            navigatingInPlace = false;
+            window.removeEventListener('pagehide', finishPreview);
+            if (previewWindow && !previewWindow.closed) previewWindow.close();
+            status.dataset.state = 'error';
+            status.textContent = 'Chưa thể mở xem trước. Nội dung bạn nhập vẫn được giữ tại đây; hãy kiểm tra trạng thái lưu rồi thử lại.';
+            window.focus();
+            focusBuilderStatus();
+        } finally {
+            if (!navigatingInPlace) finishPreview();
+        }
+    }
+
+    previewLinks.forEach((link) => {
+        link.addEventListener('click', openPreview);
+        link.addEventListener('auxclick', openPreview);
     });
 
     window.SurveyBuilder = { flushAll, retryAll, hasPendingChanges: () => structuralBusy || modalDirty || Boolean(operationError.textContent || pendingImage || uncertainCreate || duplicateCreates.size) || Array.from(states.values()).some((state) => state.inFlight || state.error || dirty(state)) };

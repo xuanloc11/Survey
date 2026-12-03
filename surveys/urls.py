@@ -23,6 +23,7 @@ urlpatterns = [
     path('survey/<int:pk>/restore/', views.survey_restore, name='survey_restore'),
     path('survey/<int:pk>/collaborators/', views.survey_collaborators, name='survey_collaborators'),
     path('survey/<int:pk>/take/', views.survey_take, name='survey_take'),
+    path('survey/<int:pk>/preview/', views.survey_preview, name='survey_preview'),
     path('s/<str:token>/', views.survey_take_token, name='survey_take_token'),
     path('s/<str:token>/edit/', views.survey_edit_token, name='survey_edit_token'),
     path('response/<int:response_id>/review/', views.survey_review_response, name='survey_review_response'),

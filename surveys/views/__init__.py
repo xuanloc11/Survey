@@ -60,6 +60,9 @@ from .take import (  # noqa: F401
     survey_thankyou,
 )
 
+# Form preview (editors)
+from .preview import survey_preview  # noqa: F401
+
 # Results & export (creator)
 from .results import (  # noqa: F401
     survey_results,

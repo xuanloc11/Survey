@@ -22,7 +22,10 @@ from .utils import get_client_ip
 logger = logging.getLogger(__name__)
 
 
-def _render_take_form(request, survey, questions, form, back_url, captcha_error=None):
+def _render_take_form(
+    request, survey, questions, form, back_url, captcha_error=None,
+    *, preview_mode=False, preview_success=False,
+):
     for question in questions:
         field_name = f'question_{question.pk}'
         question.answer_field = form[field_name] if field_name in form.fields else None
@@ -34,6 +37,8 @@ def _render_take_form(request, survey, questions, form, back_url, captcha_error=
         'back_url': back_url,
         'captcha_error': captcha_error,
         'uploads_cleared': bool(request.FILES),
+        'preview_mode': preview_mode,
+        'preview_success': preview_success,
         'TURNSTILE_SITE_KEY': settings.CLOUDFLARE_TURNSTILE_SITE_KEY,
     })
 

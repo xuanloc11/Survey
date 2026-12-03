@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Tham gia khảo sát: {{ survey.title }}{% endblock %}
+{% block title %}{% if preview_mode %}Xem trước khảo sát:{% else %}Tham gia khảo sát:{% endif %} {{ survey.title }}{% endblock %}
 {% block body_class %}survey-take-page{% endblock %}
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'surveys/css/survey_take.css' %}">
@@ -13,6 +13,22 @@
         <h1 class="take-survey-title mb-0">{{ survey.title }}</h1>
     </div>
     <div class="card-body">
+        {% if preview_mode %}
+        <aside class="take-preview-banner mb-4" aria-labelledby="preview-mode-title">
+            <h2 class="h5" id="preview-mode-title"><i class="bi bi-eye" aria-hidden="true"></i> Chế độ xem trước</h2>
+            <p>Câu trả lời và tệp bạn chọn chỉ dùng để kiểm tra: không ghi nhận phản hồi, không lưu tệp đính kèm và không gửi email.</p>
+            <p>Chỉ chủ khảo sát và người có quyền chỉnh sửa được mở trang này. Chế độ xem trước không kiểm tra các điều kiện truy cập dành cho người tham gia khảo sát.</p>
+            <a href="{{ back_url }}" class="btn btn-outline-primary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Quay lại chỉnh sửa</a>
+        </aside>
+        {% endif %}
+
+        {% if preview_mode and preview_success %}
+        <div class="alert alert-success take-preview-success" id="preview-success" role="status" tabindex="-1" aria-labelledby="preview-success-title">
+            <h2 class="h5" id="preview-success-title"><i class="bi bi-check-circle" aria-hidden="true"></i> Câu trả lời hợp lệ</h2>
+            <p class="mb-0">Đã kiểm tra thành công. Không có phản hồi thực tế nào được tạo; tệp đính kèm không được lưu.</p>
+        </div>
+        {% endif %}
+
         {% if survey.description %}
         <p class="lead mb-4">{{ survey.description }}</p>
         {% endif %}
@@ -42,8 +58,12 @@
 
             {% if response_form.errors or captcha_error %}
             <div class="alert alert-danger take-error-summary" id="response-errors" tabindex="-1" aria-labelledby="response-errors-title">
-                <h2 class="h5" id="response-errors-title"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> Chưa thể gửi phản hồi</h2>
+                <h2 class="h5" id="response-errors-title"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> {% if preview_mode %}Câu trả lời chưa hợp lệ{% else %}Chưa thể gửi phản hồi{% endif %}</h2>
+                {% if preview_mode %}
+                <p>Vui lòng kiểm tra các mục sau rồi bấm Kiểm tra câu trả lời. Nội dung văn bản và các lựa chọn đã nhập vẫn được giữ trong biểu mẫu.</p>
+                {% else %}
                 <p>Vui lòng kiểm tra các mục sau trước khi gửi lại. Câu trả lời đã nhập vẫn được giữ trong biểu mẫu.</p>
+                {% endif %}
                 <ul class="mb-0">
                     {% for question in questions %}
                         {% for error in question.answer_field.errors %}
@@ -56,7 +76,7 @@
             </div>
             {% endif %}
 
-            <p class="text-muted mb-4">Các câu có nhãn <span class="fw-semibold">Bắt buộc</span> cần được trả lời trước khi gửi.</p>
+            <p class="text-muted mb-4">Các câu có nhãn <span class="fw-semibold">Bắt buộc</span> cần được trả lời {% if preview_mode %}trước khi kiểm tra.{% else %}trước khi gửi.{% endif %}</p>
             {% for question in questions %}
             <div class="card take-question mb-4 {% if question.answer_field.errors %}take-question-invalid{% endif %}" id="question-{{ question.id }}" tabindex="-1">
                 <div class="card-body take-question-content">
@@ -123,7 +143,7 @@
                         <div class="form-text mb-3" id="help-question-{{ question.id }}">
                             {{ question.answer_field.help_text|default:"Bạn có thể tải lên 1 ảnh hoặc 1 video từ máy của bạn." }}
                             {% if question.subtitle %}<div>{{ question.subtitle|safe }}</div>{% endif %}
-                            {% if response_form.is_bound %}<p class="fw-semibold mb-0 mt-2">Vui lòng chọn lại tệp trước khi gửi. Trình duyệt không giữ lại tệp sau khi biểu mẫu có lỗi.</p>{% endif %}
+                            {% if response_form.is_bound %}<p class="fw-semibold mb-0 mt-2">{% if preview_mode %}Tệp đã chọn không được giữ sau mỗi lần kiểm tra; vui lòng chọn lại tệp trước khi kiểm tra tiếp.{% else %}Vui lòng chọn lại tệp trước khi gửi. Trình duyệt không giữ lại tệp sau khi biểu mẫu có lỗi.{% endif %}</p>{% endif %}
                         </div>
                         <input class="form-control{% if question.answer_field.errors %} is-invalid{% endif %}" type="file" name="question_{{ question.id }}" id="id_question_{{ question.id }}" accept="image/*,video/*"
                                {% if question.is_required %}required{% endif %}
@@ -140,7 +160,7 @@
             </div>
             {% endfor %}
 
-            {% if not request.user.is_authenticated %}
+            {% if not preview_mode and not request.user.is_authenticated %}
             <div class="take-captcha mb-4" id="captcha-area" tabindex="-1" aria-labelledby="captcha-title"{% if captcha_error %} aria-describedby="captcha-error"{% endif %}>
                 <h2 class="h5" id="captcha-title">Xác minh trước khi gửi</h2>
                 {% if captcha_error %}<p class="text-danger" id="captcha-error">{{ captcha_error }}</p>{% endif %}
@@ -153,8 +173,8 @@
             {% endif %}
 
             <div class="take-form-actions mt-4">
-                <a href="{{ back_url }}" class="btn btn-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Quay lại</a>
-                <button type="submit" class="btn btn-primary btn-lg"><i class="bi bi-send" aria-hidden="true"></i> Gửi phản hồi</button>
+                <a href="{{ back_url }}" class="btn btn-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> {% if preview_mode %}Quay lại chỉnh sửa{% else %}Quay lại{% endif %}</a>
+                <button type="submit" class="btn btn-primary btn-lg"><i class="bi {% if preview_mode %}bi-check2-circle{% else %}bi-send{% endif %}" aria-hidden="true"></i> {% if preview_mode %}Kiểm tra câu trả lời{% else %}Gửi phản hồi{% endif %}</button>
             </div>
         </form>
         {% endif %}
@@ -163,11 +183,11 @@
 {% endblock %}
 
 {% block extra_js %}
-{% if not request.user.is_authenticated and not survey_closed and not need_password and TURNSTILE_SITE_KEY %}
+{% if not preview_mode and not request.user.is_authenticated and not survey_closed and not need_password and TURNSTILE_SITE_KEY %}
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 {% endif %}
 <script>
-    // A submitted form with errors keeps keyboard and screen reader focus on its summary.
-    document.getElementById('response-errors')?.focus();
+    // Focus the validation outcome after either kind of form submission.
+    (document.getElementById('response-errors') || document.getElementById('preview-success'))?.focus();
 </script>
 {% endblock %}

@@ -34,7 +34,7 @@
                 {% if survey %}
                 <li class="nav-item me-3 builder-navbar-actions">
                     <div class="d-flex align-items-center gap-2 builder-navbar-action-buttons">
-                        <a href="{% url 'surveys:survey_take' survey.pk %}" class="btn btn-sm btn-outline-secondary">
+                        <a href="{% url 'surveys:survey_preview' survey.pk %}" class="btn btn-sm btn-outline-secondary builder-preview-link" data-builder-preview>
                             <i class="bi bi-eye"></i> Xem trước
                         </a>
                         <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#publishModal">

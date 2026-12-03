@@ -9,6 +9,7 @@ Hệ thống khảo sát xây dựng bằng **Python/Django**: tạo khảo sát
 - **Thùng rác**: chủ khảo sát có thể khôi phục khảo sát đã xóa về trạng thái nháp, giữ nguyên câu hỏi và phản hồi.
 - **Câu hỏi**: text / single choice / multiple choice, bắt buộc/không bắt buộc, sắp xếp thứ tự.
 - **Soạn câu hỏi**: lưu tự động theo từng câu, hiển thị trạng thái và cho phép thử lại khi lỗi; lựa chọn được quản lý trong đúng câu hỏi.
+- **Xem trước**: chủ khảo sát và người chỉnh sửa có thể thử biểu mẫu nháp, kiểm tra câu trả lời mà không lưu phản hồi hoặc tệp thử nghiệm.
 - **Gửi phản hồi**: kiểm tra câu bắt buộc và lựa chọn ở server, giữ nội dung đã nhập khi có lỗi, hiển thị lỗi tại từng câu hỏi.
 - **Tệp đính kèm**: ảnh/video theo MIME khai báo, tối đa 20 MiB/tệp; lưu phản hồi và tệp cùng giao dịch, dọn tệp đã lưu nếu giao dịch thất bại.
 - **Giới hạn truy cập**:
@@ -153,6 +154,13 @@ UUID `request_id` vào mỗi lần thêm/nhân bản câu hỏi; thử lại cù
 trả về đúng câu hỏi đã tạo. API trả HTTP 409 nếu mã đã dùng với nội dung khác hoặc
 câu hỏi đã bị xóa. Chạy `python manage.py migrate` để tạo bảng lưu mã thao tác trước
 khi dùng phiên bản này.
+
+Nút **Xem trước** chờ lưu câu hỏi thành công rồi mở biểu mẫu thử nghiệm. Chế độ này
+chỉ dành cho chủ khảo sát và người chỉnh sửa, kể cả khi khảo sát chưa xuất bản hoặc
+đã hết hạn/đủ phản hồi. Nút **Kiểm tra câu trả lời** chạy cùng quy tắc kiểm tra dữ liệu
+như biểu mẫu thật nhưng không lưu phản hồi, tệp, trạng thái đã tham gia hoặc gửi email.
+Mật khẩu, whitelist, lịch mở và captcha không được thử trong chế độ này; dùng đường
+link chia sẻ khi cần kiểm tra điều kiện truy cập thực tế.
 
 ## Ghi chú cấu hình
 

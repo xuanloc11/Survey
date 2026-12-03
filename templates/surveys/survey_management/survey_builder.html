@@ -319,9 +319,9 @@
     </div>
     {% endif %}
 
-            {% if survey.is_active and not is_expired %}
+            {% if can_edit %}
             <div class="text-center mt-4">
-                <a href="{% url 'surveys:survey_take' survey.pk %}" class="btn btn-primary btn-lg">
+                <a href="{% url 'surveys:survey_preview' survey.pk %}" class="btn btn-primary btn-lg" data-builder-preview>
                     <i class="bi bi-eye"></i> Xem trước khảo sát
                 </a>
             </div>
