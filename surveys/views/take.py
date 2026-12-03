@@ -13,9 +13,13 @@ from django.urls import reverse
 from django.core import signing
 from django.core.mail import send_mail
 from django.db import transaction
+from django.http import HttpResponseForbidden
+from django.views.decorators.http import require_GET
 
 from ..forms import ResponseForm
 from ..models import Survey, Response, ResponseAttachment
+from ..permissions import get_survey_access
+from ..tokens import parse_survey_token
 from .utils import get_client_ip
 
 
@@ -325,6 +329,7 @@ def survey_take_token(request, token):
     return redirect('surveys:survey_take', pk=pk)
 
 
+@require_GET
 def survey_edit_token(request, token):
     """
     Shared EDIT link (like Google Forms):
@@ -333,8 +338,8 @@ def survey_edit_token(request, token):
     - If allowed: open builder (survey_detail will render builder for can_edit)
     """
     try:
-        pk = signing.loads(token, salt="survey-share", max_age=None)
-    except signing.BadSignature:
+        pk = parse_survey_token(token)
+    except (signing.BadSignature, TypeError, ValueError):
         messages.error(request, 'Link khảo sát không hợp lệ hoặc đã bị thay đổi.')
         return redirect('surveys:home')
 
@@ -342,17 +347,9 @@ def survey_edit_token(request, token):
         next_url = quote(request.get_full_path(), safe="/?=&")
         return redirect(f"{reverse('surveys:login')}?next={next_url}")
 
-    from ..models import Survey, SurveyCollaborator
-
     survey = get_object_or_404(Survey, pk=pk, is_deleted=False)
-
-    # Mode B: anyone who is logged in and has the edit link becomes an Editor.
-    if request.user.id != survey.creator_id:
-        SurveyCollaborator.objects.get_or_create(
-            survey=survey,
-            user=request.user,
-            defaults={"role": SurveyCollaborator.ROLE_EDITOR},
-        )
+    if not get_survey_access(request.user, survey).can_edit:
+        return HttpResponseForbidden('Bạn không có quyền chỉnh sửa khảo sát này.')
 
     return redirect('surveys:survey_detail', pk=pk)
 

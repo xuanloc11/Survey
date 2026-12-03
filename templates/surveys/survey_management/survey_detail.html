@@ -1,160 +1,107 @@
 {% extends 'base.html' %}
+{% load static %}
 
 {% block title %}{{ survey.title }}{% endblock %}
-
-{% block content %}
-<div class="card mb-4">
-    {% if survey.header_image %}
-    <div class="position-relative" style="max-height: 260px; overflow: hidden; border-radius: 15px 15px 0 0;">
-        <img src="{{ survey.header_image.url }}" alt="Ảnh tiêu đề khảo sát"
-             class="w-100" style="object-fit: cover; height: 260px;">
-    </div>
-    {% endif %}
-    <div class="card-header">
-        <div class="d-flex justify-content-between align-items-center">
-            <h3 class="mb-0">{{ survey.title }}</h3>
-            {% if survey.is_active %}
-            <span class="badge bg-success">Đang hoạt động</span>
-            {% else %}
-            <span class="badge bg-secondary">Đã tắt</span>
-            {% endif %}
-        </div>
-    </div>
-    <div class="card-body">
-        {% if survey.description %}
-        <p class="lead">{{ survey.description }}</p>
-        {% endif %}
-        
-        <div class="row mb-3">
-            <div class="col-md-6">
-                <small class="text-muted">
-                    <i class="bi bi-person"></i> Người tạo: <strong>{{ survey.creator.username }}</strong><br>
-                    <i class="bi bi-calendar"></i> Ngày tạo: {{ survey.created_at|date:"d/m/Y H:i" }}<br>
-                    <i class="bi bi-chat-dots"></i> Số phản hồi: <strong>{{ survey.responses.count }}</strong>
-                    {% if survey.max_responses %}
-                        <span class="text-muted">/ {{ survey.max_responses }}</span>
-                    {% endif %}
-                </small>
-            </div>
-            <div class="col-md-6">
-                {% if survey.expires_at %}
-                <small class="text-muted">
-                    <i class="bi bi-clock"></i> Hết hạn: {{ survey.expires_at|date:"d/m/Y H:i" }}
-                </small>
-                {% endif %}
-            </div>
-        </div>
-
-        {% if can_edit or can_view_results %}
-        <div class="btn-group">
-            {% if can_edit %}
-            <a href="{% url 'surveys:question_add' survey.pk %}" class="btn btn-success">
-                <i class="bi bi-plus-circle"></i> Thêm câu hỏi
-            </a>
-            <a href="{% url 'surveys:survey_detail' survey.pk %}" class="btn btn-warning">
-                <i class="bi bi-pencil"></i> Mở Survey Builder
-            </a>
-            {% endif %}
-            {% if can_view_results %}
-            <a href="{% url 'surveys:survey_results' survey.pk %}" class="btn btn-info">
-                <i class="bi bi-graph-up"></i> Xem kết quả
-            </a>
-            {% endif %}
-            {% if user_role == 'owner' %}
-            <a href="{% url 'surveys:survey_collaborators' survey.pk %}" class="btn btn-outline-secondary">
-                <i class="bi bi-people"></i> Cộng tác viên
-            </a>
-            {% endif %}
-        </div>
-        {% endif %}
-    </div>
-</div>
-
-<!-- Questions -->
-<h4 class="mb-3">
-    <i class="bi bi-question-circle"></i> Danh sách câu hỏi
-    <span class="badge bg-primary">{{ questions.count }}</span>
-</h4>
-
-{% if questions %}
-{% for question in questions %}
-<div class="card mb-3">
-    <div class="card-body">
-        <div class="d-flex justify-content-between align-items-start">
-            <div class="flex-grow-1">
-                <h5 class="mb-2">
-                    Câu {{ forloop.counter }}: {{ question.text }}
-                    {% if question.is_required %}
-                    <span class="badge bg-danger">Bắt buộc</span>
-                    {% endif %}
-                    <span class="badge bg-secondary">{{ question.get_question_type_display }}</span>
-                </h5>
-                
-                {% if question.question_type != 'text' %}
-                <div class="mt-3">
-                    <strong>Lựa chọn:</strong>
-                    <ul class="list-group list-group-flush mt-2">
-                        {% for choice in question.choices.all %}
-                        <li class="list-group-item">
-                            <i class="bi bi-{{ question.question_type|yesno:'check-circle,circle' }}"></i>
-                            {{ choice.text }}
-                        </li>
-                        {% empty %}
-                        <li class="list-group-item text-muted">Chưa có lựa chọn nào</li>
-                        {% endfor %}
-                    </ul>
-                </div>
-                {% endif %}
-            </div>
-            
-            {% if can_edit %}
-            <div class="btn-group-vertical ms-3">
-                <a href="{% url 'surveys:question_edit' question.pk %}" class="btn btn-sm btn-outline-warning">
-                    <i class="bi bi-pencil"></i>
-                </a>
-                {% if question.question_type != 'text' %}
-                <a href="{% url 'surveys:choice_add' question.pk %}" class="btn btn-sm btn-outline-info">
-                    <i class="bi bi-list-ul"></i>
-                </a>
-                {% endif %}
-                <a href="{% url 'surveys:question_delete' question.pk %}" class="btn btn-sm btn-outline-danger">
-                    <i class="bi bi-trash"></i>
-                </a>
-            </div>
-            {% endif %}
-        </div>
-    </div>
-</div>
-{% endfor %}
-
-{% if survey.is_active and not is_expired %}
-<div class="text-center mt-4">
-    {% if is_limit_reached %}
-    <div class="alert alert-warning mb-0">
-        <i class="bi bi-exclamation-triangle"></i> Khảo sát đã đạt giới hạn số lượt làm.
-    </div>
-    {% else %}
-    <a href="{% url 'surveys:survey_take' survey.pk %}" class="btn btn-primary btn-lg">
-        <i class="bi bi-pencil-square"></i> Tham gia khảo sát
-        {% if remaining_slots is not None %}
-            (Còn {{ remaining_slots }} lượt)
-        {% endif %}
-    </a>
-    {% endif %}
-</div>
-{% elif is_expired %}
-<div class="alert alert-warning text-center">
-    <i class="bi bi-exclamation-triangle"></i> Khảo sát này đã hết hạn!
-</div>
-{% endif %}
-
-{% else %}
-<div class="alert alert-info">
-    <i class="bi bi-info-circle"></i> Chưa có câu hỏi nào. 
-    {% if can_edit %}
-    <a href="{% url 'surveys:question_add' survey.pk %}">Thêm câu hỏi đầu tiên</a>
-    {% endif %}
-</div>
-{% endif %}
+{% block body_class %}survey-detail-page{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'surveys/css/survey_detail.css' %}">
 {% endblock %}
 
+{% block content %}
+<div class="survey-detail">
+    <div class="card mb-4">
+        {% if survey.header_image %}
+        <div class="detail-header-image">
+            <img src="{{ survey.header_image.url }}" alt="Ảnh tiêu đề khảo sát" class="w-100">
+        </div>
+        {% endif %}
+        <div class="card-header">
+            <div class="detail-heading">
+                <h1 class="h3 mb-0">{{ survey.title }}</h1>
+                <span class="badge text-bg-{{ survey_status_badge }}">{{ survey_status_label }}</span>
+            </div>
+        </div>
+        <div class="card-body">
+            {% if survey.description %}
+            <p class="lead">{{ survey.description }}</p>
+            {% endif %}
+
+            <div class="detail-metadata text-muted">
+                <div>
+                    <p><i class="bi bi-person" aria-hidden="true"></i> Người tạo: <strong>{{ survey.creator.username }}</strong></p>
+                    <p><i class="bi bi-calendar" aria-hidden="true"></i> Ngày tạo: {{ survey.created_at|date:"d/m/Y H:i" }}</p>
+                    <p><i class="bi bi-chat-dots" aria-hidden="true"></i> Số phản hồi: <strong>{{ responses_count }}</strong>{% if survey.max_responses %} / {{ survey.max_responses }}{% endif %}</p>
+                </div>
+                <div>
+                    {% if survey.starts_at %}<p><i class="bi bi-calendar-check" aria-hidden="true"></i> Bắt đầu: {{ survey.starts_at|date:"d/m/Y H:i" }}</p>{% endif %}
+                    {% if survey.expires_at %}<p><i class="bi bi-clock" aria-hidden="true"></i> Hết hạn: {{ survey.expires_at|date:"d/m/Y H:i" }}</p>{% endif %}
+                </div>
+            </div>
+
+            {% if can_view_results %}
+            <div class="detail-actions mt-3">
+                <a href="{% url 'surveys:survey_results' survey.pk %}" class="btn btn-outline-primary"><i class="bi bi-graph-up" aria-hidden="true"></i> Xem kết quả</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <section class="detail-participation mb-4" id="survey-participation" aria-labelledby="participation-title" data-status="{{ survey_status }}">
+        <h2 class="h5" id="participation-title">{% if can_take %}Tham gia khảo sát{% else %}{{ survey_status_label }}{% endif %}</h2>
+        {% if can_take %}
+        <p class="text-muted">Khảo sát đang nhận phản hồi. Bạn có thể mở biểu mẫu để bắt đầu.</p>
+        <a href="{% url 'surveys:survey_take' survey.pk %}" class="btn btn-primary btn-lg">
+            <i class="bi bi-pencil-square" aria-hidden="true"></i> Tham gia khảo sát
+            {% if remaining_slots is not None %}<span>(Còn {{ remaining_slots }} lượt)</span>{% endif %}
+        </a>
+        {% elif survey_status == 'scheduled' %}
+        <p class="mb-0">Khảo sát chưa đến thời gian bắt đầu và hiện chưa nhận phản hồi.{% if survey.starts_at %} Thời gian mở: {{ survey.starts_at|date:"d/m/Y H:i" }}.{% endif %}</p>
+        {% elif survey_status == 'expired' %}
+        <p class="mb-0">Khảo sát này đã hết hạn và ngừng nhận phản hồi.</p>
+        {% elif survey_status == 'full' %}
+        <p class="mb-0">Khảo sát đã đạt giới hạn số phản hồi và hiện không nhận thêm.</p>
+        {% else %}
+        <p class="mb-0">Khảo sát đang ở trạng thái bản nháp và chưa nhận phản hồi.</p>
+        {% endif %}
+    </section>
+
+    {% if can_view_results %}
+    <section aria-labelledby="detail-questions-title">
+        <h2 class="h4 mb-3" id="detail-questions-title"><i class="bi bi-question-circle" aria-hidden="true"></i> Danh sách câu hỏi <span class="badge bg-primary">{{ questions|length }}</span></h2>
+        {% for question in questions %}
+        <article class="card mb-3 detail-question" aria-labelledby="detail-question-{{ question.id }}">
+            <div class="card-body">
+                <h3 class="h5 mb-2" id="detail-question-{{ question.id }}">
+                    {% if question.question_type == 'text' or question.question_type == 'single' or question.question_type == 'multiple' or question.question_type == 'upload' %}Câu {{ forloop.counter }}: {% endif %}{{ question.text }}
+                </h3>
+                <div class="detail-question-badges mb-3">
+                    <span class="badge bg-secondary">{{ question.get_question_type_display }}</span>
+                    {% if question.is_required %}
+                        {% if question.question_type == 'text' or question.question_type == 'single' or question.question_type == 'multiple' or question.question_type == 'upload' %}<span class="badge bg-danger">Bắt buộc</span>{% endif %}
+                    {% endif %}
+                </div>
+
+                {% if question.subtitle %}<div class="detail-question-subtitle text-muted mb-3">{{ question.subtitle|safe }}</div>{% endif %}
+
+                {% if question.question_type == 'single' or question.question_type == 'multiple' %}
+                <ul class="list-group list-group-flush detail-choices">
+                    {% for choice in question.options %}
+                    <li class="list-group-item"><i class="bi {% if question.question_type == 'single' %}bi-circle{% else %}bi-square{% endif %}" aria-hidden="true"></i><span>{{ choice }}</span></li>
+                    {% empty %}
+                    <li class="list-group-item text-muted">Chưa có lựa chọn nào.</li>
+                    {% endfor %}
+                </ul>
+                {% elif question.question_type == 'image' and question.media_url %}
+                <div class="text-center"><img src="{{ question.media_url }}" alt="{{ question.subtitle|striptags|default:question.text }}" class="img-fluid rounded" loading="lazy"></div>
+                {% elif question.question_type == 'video' and question.media_url %}
+                <div class="ratio ratio-16x9"><iframe src="{{ question.media_url }}" allowfullscreen title="{{ question.subtitle|striptags|default:question.text }}" loading="lazy"></iframe></div>
+                {% endif %}
+            </div>
+        </article>
+        {% empty %}
+        <div class="alert alert-info"><i class="bi bi-info-circle" aria-hidden="true"></i> Chưa có câu hỏi nào.</div>
+        {% endfor %}
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

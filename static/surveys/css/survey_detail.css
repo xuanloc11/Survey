@@ -1,0 +1,136 @@
+/* Public/viewer details follow the existing Bootstrap and shared theme. */
+.survey-detail-page .main-container {
+    max-width: 56rem;
+    margin-inline: auto;
+    padding: 1rem;
+}
+
+.survey-detail,
+.survey-detail * {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.survey-detail :is(h1, h2, h3) {
+    line-height: 1.5;
+}
+
+.survey-detail .card:hover,
+.survey-detail .btn:hover {
+    transform: none;
+}
+
+.detail-heading,
+.detail-question-badges,
+.detail-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.detail-heading {
+    justify-content: space-between;
+}
+
+.survey-detail .badge {
+    max-width: 100%;
+    white-space: normal;
+    text-align: start;
+}
+
+.detail-metadata {
+    display: grid;
+    gap: 0.75rem;
+    font-size: 0.875rem;
+}
+
+.detail-metadata p {
+    margin-bottom: 0.5rem;
+}
+
+.detail-participation {
+    padding: 1rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.75rem;
+    background: var(--bg-light);
+}
+
+.survey-detail .btn {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    max-width: 100%;
+    white-space: normal;
+}
+
+.survey-detail .btn-primary {
+    background: var(--primary-dark);
+}
+
+.survey-detail a:focus-visible {
+    outline: 0.1875rem solid var(--primary-dark);
+    outline-offset: 0.1875rem;
+}
+
+.detail-choices .list-group-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding-inline: 0;
+}
+
+.detail-choices .bi {
+    flex-shrink: 0;
+}
+
+.detail-header-image {
+    max-height: 16.25rem;
+    overflow: hidden;
+    border-radius: 0.9375rem 0.9375rem 0 0;
+}
+
+.detail-header-image img {
+    height: 16.25rem;
+    object-fit: cover;
+}
+
+.detail-question :is(img, video, iframe) {
+    max-width: 100%;
+}
+
+.detail-question :is(img, video) {
+    height: auto;
+}
+
+.detail-question-subtitle pre {
+    white-space: pre-wrap;
+}
+
+@media (min-width: 576px) {
+    .survey-detail-page .main-container {
+        padding: 1.5rem;
+    }
+}
+
+@media (min-width: 768px) {
+    .detail-metadata {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 992px) {
+    .survey-detail-page .main-container {
+        padding: 2rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .survey-detail :is(.card, .btn) {
+        transition: none;
+    }
+}

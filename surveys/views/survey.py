@@ -158,23 +158,50 @@ def survey_detail(request, pk):
 
 
 def _survey_detail_core(request, pk):
-    survey = get_object_or_404(Survey, pk=pk)
-    questions = survey.questions.all().order_by('order')
-
-    is_expired = survey.expires_at and survey.expires_at < timezone.now()
-    responses_count = survey.responses.count()
-    max_responses = survey.max_responses
-    is_limit_reached = bool(max_responses) and responses_count >= max_responses
-    remaining_slots = max_responses - responses_count if max_responses else None
-
+    survey = get_object_or_404(Survey, pk=pk, is_deleted=False)
     access = get_survey_access(request.user, survey)
     can_edit = access.can_edit
     can_view_results = access.can_view_results
+    questions = (
+        survey.questions.order_by('order', 'pk')
+        if can_view_results else survey.questions.none()
+    )
+
+    now = timezone.now()
+    is_expired = bool(survey.expires_at and survey.expires_at < now)
+    responses_count = survey.responses.count()
+    max_responses = survey.max_responses
+    is_limit_reached = bool(max_responses) and responses_count >= max_responses
+    remaining_slots = max(0, max_responses - responses_count) if max_responses else None
+
+    if not survey.is_active:
+        survey_status = 'draft'
+    elif survey.starts_at and survey.starts_at > now:
+        survey_status = 'scheduled'
+    elif is_expired:
+        survey_status = 'expired'
+    elif is_limit_reached:
+        survey_status = 'full'
+    else:
+        survey_status = 'active'
+    status_labels = {
+        'draft': ('Nháp / Đã tắt', 'secondary'),
+        'scheduled': ('Chưa đến giờ mở', 'info'),
+        'expired': ('Đã hết hạn', 'secondary'),
+        'full': ('Đủ phản hồi', 'warning'),
+        'active': ('Đang nhận phản hồi', 'success'),
+    }
+    survey_status_label, survey_status_badge = status_labels[survey_status]
     template_name = 'surveys/survey_management/survey_builder.html' if can_edit else 'surveys/survey_management/survey_detail.html'
 
     context = {
         'survey': survey,
         'questions': questions,
+        'survey_status': survey_status,
+        'survey_status_label': survey_status_label,
+        'survey_status_badge': survey_status_badge,
+        'can_take': survey_status == 'active',
+        'responses_count': responses_count,
         'is_expired': is_expired,
         'is_limit_reached': is_limit_reached,
         'remaining_slots': remaining_slots,
@@ -185,16 +212,15 @@ def _survey_detail_core(request, pk):
         'share_link': request.build_absolute_uri(
             reverse('surveys:survey_take_token', args=[make_survey_token(survey.pk)])
         ),
-        # Share links like Google Forms: view vs edit
         'share_link_view': request.build_absolute_uri(
             reverse('surveys:survey_take_token', args=[make_survey_token(survey.pk)])
-        ),
-        'share_link_edit': request.build_absolute_uri(
-            reverse('surveys:survey_edit_token', args=[make_survey_token(survey.pk)])
         ),
     }
 
     if can_edit:
+        context['share_link_edit'] = request.build_absolute_uri(
+            reverse('surveys:survey_edit_token', args=[make_survey_token(survey.pk)])
+        )
         responses = survey.responses.all()
         total_responses_count = responses.count()
 

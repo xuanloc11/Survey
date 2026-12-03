@@ -182,7 +182,7 @@
                         </div>
 
                         <div class="form-text" id="shareModeHelp">
-                            View: bất kỳ ai có link đều có thể làm khảo sát khi khảo sát đang hoạt động.
+                            View: mở biểu mẫu để trả lời khi khảo sát đang nhận phản hồi và đáp ứng các điều kiện truy cập.
                         </div>
                     </div>
 
@@ -308,12 +308,12 @@
                 if (mode === 'edit' && editLink) {
                     shareInput.value = editLink;
                     if (shareModeHelp) {
-                        shareModeHelp.textContent = 'Edit: bắt buộc đăng nhập. Ai truy cập link edit sẽ được cấp quyền Editor để chỉnh sửa.';
+                        shareModeHelp.textContent = 'Edit: chỉ mở trình chỉnh sửa cho chủ khảo sát hoặc người đã được cấp quyền chỉnh sửa sau khi đăng nhập. Đường link không tự cấp thêm quyền.';
                     }
                 } else {
                     shareInput.value = viewLink;
                     if (shareModeHelp) {
-                        shareModeHelp.textContent = 'View: bất kỳ ai có link đều có thể làm khảo sát khi khảo sát đang hoạt động.';
+                        shareModeHelp.textContent = 'View: mở biểu mẫu để trả lời khi khảo sát đang nhận phản hồi và đáp ứng các điều kiện truy cập.';
                     }
                 }
                 try {
