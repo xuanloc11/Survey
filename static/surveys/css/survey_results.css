@@ -322,6 +322,26 @@
     margin-bottom: 0.5rem;
 }
 
+.results-choice-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.375rem 0.5rem;
+}
+
+.results-choice-historical {
+    display: inline-block;
+    max-width: 100%;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.375rem;
+    background: var(--bg-light);
+    color: var(--bs-secondary-color);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.5;
+}
+
 .results-choice-value {
     color: var(--bs-secondary-color);
     font-size: 0.875rem;

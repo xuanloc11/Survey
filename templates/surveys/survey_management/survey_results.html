@@ -131,6 +131,7 @@
                 {% else %}
                 <p class="results-answer-count"><strong>{{ stat.total_answered }}</strong> phản hồi đã trả lời <span aria-hidden="true">·</span> <strong>{{ stat.total_selected }}</strong> lượt chọn</p>
                 <p class="text-muted" id="results-denominator-{{ stat.question.pk }}">Tỷ lệ tính trên tổng {{ stat.total_selected }} lượt chọn.{% if stat.type == 'multiple' %} Mỗi phản hồi có thể chọn nhiều phương án.{% endif %}</p>
+                <p class="form-text" id="results-choice-help-{{ stat.question.pk }}">Các lựa chọn trùng nội dung được tính chung.{% if stat.has_historical_choices %} Các giá trị đã gửi không có trong danh sách hiện tại vẫn được tính và được đánh dấu “Ngoài lựa chọn hiện tại”.{% endif %}</p>
                 <div class="results-choice-chart" data-question-chart>
                     {% if stat.total_selected %}
                     {{ stat.choices|json_script }}
@@ -142,11 +143,11 @@
                     {% else %}
                     <p class="results-question-empty">Chưa có lượt chọn trong các phản hồi này.</p>
                     {% endif %}
-                    <ul class="results-choice-list" aria-describedby="results-denominator-{{ stat.question.pk }}">
+                    <ul class="results-choice-list" aria-describedby="results-denominator-{{ stat.question.pk }} results-choice-help-{{ stat.question.pk }}">
                         {% for choice_stat in stat.choices %}
                         <li>
                             <div class="results-choice-label">
-                                <span id="results-choice-{{ stat.question.pk }}-{{ forloop.counter0 }}">{{ choice_stat.option }}</span>
+                                <span class="results-choice-name" id="results-choice-{{ stat.question.pk }}-{{ forloop.counter0 }}"><span>{{ choice_stat.label }}</span>{% if choice_stat.is_historical %}<span class="results-choice-historical">Ngoài lựa chọn hiện tại</span>{% endif %}</span>
                                 <span class="results-choice-value"><strong>{{ choice_stat.count }}</strong> lượt chọn <span>({{ choice_stat.percentage|floatformat:1 }}%)</span></span>
                             </div>
                             <progress class="results-choice-progress" value="{{ choice_stat.percentage|unlocalize }}" max="100" aria-labelledby="results-choice-{{ stat.question.pk }}-{{ forloop.counter0 }}" aria-valuetext="{{ choice_stat.count }} lượt chọn, {{ choice_stat.percentage|floatformat:1 }}% trên tổng {{ stat.total_selected }} lượt chọn">{{ choice_stat.percentage|floatformat:1 }}%</progress>

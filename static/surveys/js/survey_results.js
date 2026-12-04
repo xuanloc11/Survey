@@ -29,7 +29,10 @@
         }
         if (!Array.isArray(choices) || choices.length === 0) return;
 
-        const labels = choices.map((choice) => String(choice.option));
+        const labels = choices.map((choice) => {
+            const label = String(choice.label);
+            return choice.is_historical ? `${label} (Ngoài lựa chọn hiện tại)` : label;
+        });
         const counts = choices.map((choice) => Number(choice.count));
         if (counts.some((count) => !Number.isFinite(count) || count < 0)) return;
         const total = counts.reduce((sum, count) => sum + count, 0);
@@ -67,6 +70,7 @@
                             legend: { display: false },
                             tooltip: {
                                 callbacks: {
+                                    title: (items) => items.length ? labels[items[0].dataIndex] : '',
                                     label: (context) => {
                                         const count = counts[context.dataIndex];
                                         return `${numberFormat.format(count)} lượt chọn (${numberFormat.format(count / total * 100)}%)`;

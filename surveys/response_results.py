@@ -56,6 +56,7 @@ def attachment_queryset(responses, questions):
 def build_statistics(questions, responses, total):
     stats = []
     counters = {}
+    current_choices = {}
     for question in questions:
         stat = {'question': question, 'type': question.question_type, 'total': 0}
         if question.question_type == 'text':
@@ -65,6 +66,11 @@ def build_statistics(questions, responses, total):
         else:
             stat.update(total=total, total_answered=0, total_selected=0, choices=[])
             counters[question.pk] = Counter()
+            options = question.options if isinstance(question.options, list) else []
+            # Responses store labels, so identical labels cannot be separated.
+            current_choices[question.pk] = list(dict.fromkeys(
+                option for option in options if isinstance(option, str)
+            ))
         stats.append(stat)
 
     for data in responses.order_by('-submitted_at', '-pk').values_list('response_data', flat=True).iterator(chunk_size=500):
@@ -79,11 +85,10 @@ def build_statistics(questions, responses, total):
                     if len(stat['answers']) < 10:
                         stat['answers'].append(value)
             elif stat['type'] in ('single', 'multiple'):
-                options = question.options or []
                 if stat['type'] == 'single':
-                    selected = [value] if isinstance(value, str) and value in options else []
+                    selected = [value] if isinstance(value, str) else []
                 else:
-                    selected = list(dict.fromkeys(item for item in value if isinstance(item, str) and item in options)) if isinstance(value, list) else []
+                    selected = list(dict.fromkeys(item for item in value if isinstance(item, str))) if isinstance(value, list) else []
                 if selected:
                     stat['total_answered'] += 1
                     counters[question.pk].update(selected)
@@ -104,12 +109,21 @@ def build_statistics(questions, responses, total):
             stat['total'] = upload_totals.get(question.pk, 0)
         elif stat['type'] in ('single', 'multiple'):
             counts = counters[question.pk]
-            stat['total_selected'] = sum(counts[option] for option in (question.options or []))
+            options = current_choices[question.pk]
+            current_labels = set(options)
+            historical = sorted(
+                (option for option in counts if option not in current_labels),
+                key=lambda option: (option.casefold(), option),
+            )
+            stat['has_historical_choices'] = bool(historical)
+            stat['total_selected'] = sum(counts.values())
             denominator = stat['total_selected']
             stat['choices'] = [{
-                'option': option, 'index': index, 'count': counts[option],
+                'option': option, 'label': option or '(Lựa chọn trống)',
+                'index': index, 'is_historical': option not in current_labels,
+                'count': counts[option],
                 'percentage': round(counts[option] / denominator * 100, 1) if denominator else 0,
-            } for index, option in enumerate(question.options or [])]
+            } for index, option in enumerate([*options, *historical])]
     return stats
 
 
