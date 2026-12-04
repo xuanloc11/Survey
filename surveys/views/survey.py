@@ -129,7 +129,10 @@ def survey_edit(request, pk):
             survey = form.save(commit=False)
             survey.is_quiz = False
             raw_password = form.cleaned_data.get('password')
-            survey.password = make_password(raw_password) if raw_password else existing_password
+            if form.cleaned_data.get('remove_password'):
+                survey.password = ''
+            else:
+                survey.password = make_password(raw_password) if raw_password else existing_password
             survey.save()
             messages.success(request, 'Đã cập nhật khảo sát thành công!')
             return redirect('surveys:survey_detail_token', token=make_survey_token(survey.pk))

@@ -8,6 +8,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth.hashers import check_password
 from django.utils import timezone
+from django.utils.crypto import constant_time_compare, salted_hmac
 from django.conf import settings
 from django.urls import reverse
 from django.core import signing
@@ -28,6 +29,12 @@ from .utils import get_client_ip
 
 
 logger = logging.getLogger(__name__)
+
+
+def _survey_password_grant(survey):
+    return salted_hmac(
+        'surveys.password-access', f'{survey.pk}:{survey.password}', algorithm='sha256',
+    ).hexdigest()
 
 
 def _record_response_confirmation(request, survey, response):
@@ -193,12 +200,15 @@ def survey_take(request, pk):
         messages.error(request, 'Khảo sát đã đạt tới giới hạn số phản hồi.')
         return redirect('surveys:survey_detail', pk=pk)
     if survey.password:
-        has_access = request.session.get(session_key)
+        stored_grant = request.session.get(session_key)
+        current_grant = _survey_password_grant(survey)
+        has_access = isinstance(stored_grant, str) and constant_time_compare(stored_grant, current_grant)
         if not has_access:
+            request.session.pop(session_key, None)
             if request.method == 'POST' and 'survey_password' in request.POST:
                 entered_password = request.POST.get('survey_password', '')
                 if entered_password and check_password(entered_password, survey.password):
-                    request.session[session_key] = True
+                    request.session[session_key] = current_grant
                     messages.success(request, 'Đã xác nhận mật khẩu khảo sát.')
                     return redirect('surveys:survey_take', pk=pk)
                 else:

@@ -121,6 +121,23 @@
                     {% if form.password.errors %}
                     <div class="text-danger small">{{ form.password.errors }}</div>
                     {% endif %}
+                    {% if form.remove_password %}
+                    <small class="form-text text-muted d-block">Đổi mật khẩu sẽ yêu cầu người đã mở khóa nhập lại mật khẩu.</small>
+                    <div class="mt-3">
+                        <div class="form-check d-flex align-items-center gap-2">
+                            {{ form.remove_password }}
+                            <label class="form-check-label py-3" for="{{ form.remove_password.id_for_label }}">
+                                {{ form.remove_password.label }}
+                            </label>
+                        </div>
+                        <div id="{{ form.remove_password.auto_id }}_help">
+                            <small class="form-text text-muted d-block">{{ form.remove_password.help_text }}</small>
+                            {% if form.remove_password.errors %}
+                            <div class="text-danger small">{{ form.remove_password.errors }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endif %}
                 </div>
             </div>
 

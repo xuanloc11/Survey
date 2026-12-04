@@ -6,6 +6,16 @@ from .models import Survey, Question, Response, UserProfile
 
 
 class SurveyForm(forms.ModelForm):
+    remove_password = forms.BooleanField(
+        required=False,
+        label='Gỡ mật khẩu hiện tại',
+        help_text='Người tham gia sẽ không cần nhập mật khẩu. Các điều kiện truy cập khác vẫn được áp dụng.',
+        widget=forms.CheckboxInput(attrs={
+            'class': 'form-check-input',
+            'aria-describedby': 'id_remove_password_help',
+        }),
+    )
+
     class Meta:
         model = Survey
         # Quiz mode is disabled in this project (feature turned off)
@@ -49,6 +59,8 @@ class SurveyForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['password'].initial = ''
+        if self.instance._state.adding or not self.instance.password:
+            self.fields.pop('remove_password')
         self._original_schedule = {
             name: getattr(self.instance, name) if not self.instance._state.adding else None
             for name in ('starts_at', 'expires_at')
@@ -60,6 +72,8 @@ class SurveyForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
+        if cleaned.get('remove_password') and cleaned.get('password'):
+            self.add_error('remove_password', 'Chỉ chọn gỡ mật khẩu hoặc nhập mật khẩu mới, không thực hiện cả hai.')
         now = timezone.now()
         messages = {
             'starts_at': 'Không được chọn thời gian bắt đầu trong quá khứ.',
