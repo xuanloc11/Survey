@@ -103,10 +103,12 @@
                         {{ form.whitelist_emails.label }}
                     </label>
                     {{ form.whitelist_emails }}
-                    <small class="form-text text-muted">{{ form.whitelist_emails.help_text }}</small>
-                    {% if form.whitelist_emails.errors %}
-                    <div class="text-danger small">{{ form.whitelist_emails.errors }}</div>
-                    {% endif %}
+                    <div id="{{ form.whitelist_emails.auto_id }}_help">
+                        <small class="form-text text-muted">{{ form.whitelist_emails.help_text }}</small>
+                        {% if form.whitelist_emails.errors %}
+                        <div class="text-danger small">{{ form.whitelist_emails.errors }}</div>
+                        {% endif %}
+                    </div>
                 </div>
             </div>
 

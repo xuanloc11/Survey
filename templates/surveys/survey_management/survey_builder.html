@@ -528,8 +528,13 @@
                         </div>
                         <div class="mb-3">
                             <label for="id_whitelist_emails" class="form-label">Whitelist email (mỗi dòng một email)</label>
-                            <textarea class="form-control" id="id_whitelist_emails" name="whitelist_emails" rows="4" placeholder="vd: user1@gmail.com&#10;user2@gmail.com">{{ survey.whitelist_emails }}</textarea>
-                            <small class="text-muted">Chỉ các email này được tham gia và export kết quả. Để trống nếu không giới hạn.</small>
+                            {{ settings_form.whitelist_emails }}
+                            <div id="{{ settings_form.whitelist_emails.auto_id }}_help">
+                                <small class="form-text text-muted">{{ settings_form.whitelist_emails.help_text }}</small>
+                                {% if settings_form.whitelist_emails.errors %}
+                                <div class="text-danger small">{{ settings_form.whitelist_emails.errors }}</div>
+                                {% endif %}
+                            </div>
                         </div>
                         <div class="mb-4">
                             <label for="id_password" class="form-label">Mật khẩu khảo sát (tuỳ chọn)</label>

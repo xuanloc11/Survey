@@ -14,7 +14,9 @@ Hệ thống khảo sát xây dựng bằng **Python/Django**: tạo khảo sát
 - **Tệp đính kèm**: ảnh/video theo MIME khai báo, tối đa 20 MiB/tệp; lưu phản hồi và tệp cùng giao dịch, dọn tệp đã lưu nếu giao dịch thất bại.
 - **Giới hạn truy cập**:
   - **Mật khẩu khảo sát** (hash bằng Django).
-  - **Whitelist email** (yêu cầu đăng nhập bằng email có trong danh sách).
+  - **Whitelist email**: yêu cầu đăng nhập bằng email có trong danh sách, mỗi dòng một địa chỉ.
+    Danh sách mới hoặc đã sửa được kiểm tra định dạng, chuẩn hóa chữ thường và loại email trùng.
+    Whitelist không cấp quyền xem hoặc xuất kết quả; các quyền này theo vai trò cộng tác viên.
   - **One response only** (mỗi người/thiết bị chỉ trả lời 1 lần tùy cấu hình).
   - **Max responses** (đủ số lượng thì khóa).
 - **Chống spam**: Cloudflare Turnstile (áp dụng cho người dùng chưa đăng nhập).

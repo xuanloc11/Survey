@@ -2,6 +2,7 @@ from django import forms
 from django.utils import timezone
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
+from django.core.validators import ProhibitNullCharactersValidator
 from .models import Survey, Question, Response, UserProfile
 
 
@@ -29,7 +30,11 @@ class SurveyForm(forms.ModelForm):
             'expires_at': forms.DateTimeInput(format='%Y-%m-%dT%H:%M', attrs={'class': 'form-control', 'type': 'datetime-local'}),
             'max_responses': forms.NumberInput(attrs={'class': 'form-control', 'min': 1, 'placeholder': 'Ví dụ: 100'}),
             'password': forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'Nhập mật khẩu khảo sát (tùy chọn)'}, render_value=False),
-            'whitelist_emails': forms.Textarea(attrs={'class': 'form-control', 'rows': 4, 'placeholder': 'vd: user1@gmail.com\\nuser2@gmail.com'}),
+            'whitelist_emails': forms.Textarea(attrs={
+                'class': 'form-control', 'rows': 4,
+                'placeholder': 'user1@example.com\nuser2@example.com',
+                'aria-describedby': 'id_whitelist_emails_help',
+            }),
             'allow_review_response': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'send_confirmation_email': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'one_response_only': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
@@ -50,7 +55,7 @@ class SurveyForm(forms.ModelForm):
         }
         help_texts = {
             'password': 'Khi tạo, để trống nếu không yêu cầu mật khẩu. Khi sửa, để trống để giữ nguyên hoặc nhập mật khẩu mới để thay đổi.',
-            'whitelist_emails': 'Chỉ các email này mới được tham gia và xuất kết quả (để trống nếu không giới hạn).',
+            'whitelist_emails': 'Mỗi dòng một địa chỉ email. Chỉ các email trong danh sách được tham gia; để trống để không giới hạn email. Danh sách này không cấp quyền xem hoặc xuất kết quả.',
             'allow_review_response': 'Cho phép người trả lời xem lại câu trả lời của mình sau khi gửi.',
             'send_confirmation_email': 'Gửi email cảm ơn đến người trả lời (chỉ hoạt động khi TẮT tính năng xem lại câu trả lời).',
             'one_response_only': 'Mỗi tài khoản chỉ được trả lời 1 lần; người chưa đăng nhập được giới hạn theo phiên trình duyệt. TẮT để cho phép trả lời nhiều lần.',
@@ -59,6 +64,16 @@ class SurveyForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['password'].initial = ''
+        # Keep leading blank lines so validation can report the entered line numbers.
+        self.fields['whitelist_emails'].strip = False
+        # The per-address EmailField below rejects nulls with line diagnostics.
+        self.fields['whitelist_emails'].validators = [
+            validator for validator in self.fields['whitelist_emails'].validators
+            if not isinstance(validator, ProhibitNullCharactersValidator)
+        ]
+        self._original_whitelist = (
+            self.instance.whitelist_emails if not self.instance._state.adding else None
+        )
         if self.instance._state.adding or not self.instance.password:
             self.fields.pop('remove_password')
         self._original_schedule = {
@@ -69,6 +84,44 @@ class SurveyForm(forms.ModelForm):
         for name, original in self._original_schedule.items():
             original_value = timezone.localtime(original).strftime('%Y-%m-%dT%H:%M') if original else min_dt
             self.fields[name].widget.attrs['min'] = min(min_dt, original_value)
+
+    def clean_whitelist_emails(self):
+        raw = self.cleaned_data.get('whitelist_emails', '')
+        original = self._original_whitelist
+        if original is not None:
+            # Browsers normalize textarea line endings. Preserve an unchanged
+            # legacy list so unrelated settings edits do not require a cleanup.
+            submitted_text = raw.replace('\r\n', '\n').replace('\r', '\n').strip()
+            original_text = original.replace('\r\n', '\n').replace('\r', '\n').strip()
+            if submitted_text == original_text:
+                return original
+
+        email_field = forms.EmailField(max_length=User._meta.get_field('email').max_length)
+        emails, seen, invalid_lines = [], set(), []
+        invalid_count = 0
+        for number, line in enumerate(raw.splitlines(), 1):
+            email = line.strip().lower()
+            if not email:
+                continue
+            try:
+                email = email_field.clean(email)
+            except forms.ValidationError:
+                invalid_count += 1
+                if len(invalid_lines) < 5:
+                    invalid_lines.append(str(number))
+                continue
+            if email not in seen:
+                emails.append(email)
+                seen.add(email)
+
+        if invalid_count:
+            extra = f' và {invalid_count - len(invalid_lines)} dòng khác' if invalid_count > len(invalid_lines) else ''
+            raise forms.ValidationError(
+                'Email không hợp lệ tại dòng %(lines)s%(extra)s. Mỗi dòng chỉ nhập một địa chỉ email.',
+                code='invalid_whitelist',
+                params={'lines': ', '.join(invalid_lines), 'extra': extra},
+            )
+        return '\n'.join(emails)
 
     def clean(self):
         cleaned = super().clean()

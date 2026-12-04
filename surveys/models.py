@@ -33,7 +33,7 @@ class Survey(models.Model):
         blank=True,
         default="",
         verbose_name="Danh sách email được phép",
-        help_text="Nhập danh sách email (mỗi dòng một email) được phép tham gia/export"
+        help_text="Mỗi dòng một email được phép tham gia; không cấp quyền xem hoặc xuất kết quả."
     )
     allow_review_response = models.BooleanField(
         default=True,
