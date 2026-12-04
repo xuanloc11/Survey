@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static l10n %}
 
 {% block title %}{{ survey.title }}{% endblock %}
 {% block body_class %}survey-builder-page{% endblock %}
@@ -122,6 +122,40 @@
             max-width: 100%;
             margin: 0 auto;
         }
+    }
+
+    #results-pane .card-header h5,
+    #results-pane .stat-card,
+    #results-pane .builder-answer-text,
+    #results-pane .builder-attachment-name,
+    #results-pane .builder-choice-label {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    #results-pane .builder-answer-text { white-space: pre-wrap; }
+    #results-pane .chart-container { padding: 1rem; }
+    #results-pane .chart-wrapper { flex-direction: column; gap: 1rem; }
+    #results-pane .chart-canvas { flex: 0 0 auto; width: 100%; max-width: 18.75rem; margin: 0 auto; }
+    #results-pane .chart-canvas canvas { max-width: 100%; }
+    #results-pane .chart-data { width: 100%; }
+    #results-pane .chart-type-toggle .btn-group { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    #results-pane .chart-type-toggle .btn { min-height: 2.75rem; margin: 0; border-radius: 0.375rem; white-space: normal; }
+    #results-pane .builder-choice-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 0.75rem; }
+    #results-pane .builder-choice-label { display: flex; align-items: flex-start; gap: 0.5rem; flex: 1 1 10rem; }
+    #results-pane .builder-choice-swatch { display: inline-block; flex: 0 0 0.75rem; width: 0.75rem; height: 0.75rem; margin-top: 0.375rem; border: 1px solid var(--bs-border-color, currentColor); border-radius: 0.1875rem; background-color: var(--bs-secondary-color, currentColor); }
+    #results-pane .builder-choice-text { min-width: 0; overflow-wrap: anywhere; }
+    #results-pane .builder-choice-value { flex: 0 1 auto; }
+    #results-pane .builder-choice-historical { display: block; width: fit-content; max-width: 100%; margin-top: 0.25rem; white-space: normal; }
+    #results-pane .builder-attachment { flex-wrap: wrap; gap: 0.5rem 0.75rem; }
+    #results-pane .builder-attachment-name { flex: 1 1 12rem; }
+    #results-pane .builder-attachment .btn { min-height: 2.75rem; display: inline-flex; align-items: center; gap: 0.5rem; white-space: normal; }
+
+    @media (min-width: 992px) {
+        #results-pane .chart-container { padding: 1.5rem; }
+        #results-pane .chart-wrapper { flex-direction: row; gap: 2rem; }
+        #results-pane .chart-canvas { flex: 0 1 18.75rem; }
+        #results-pane .chart-data { flex: 1 1 0; width: auto; }
     }
 </style>
 {% endblock %}
@@ -343,14 +377,14 @@
                         </div>
                         <div class="col-md-4">
                             <div class="stat-card">
-                                <div class="stat-number">{{ questions.count }}</div>
-                                <small class="text-muted">Số câu hỏi</small>
+                                <div class="stat-number" data-builder-question-count>{{ question_count|default:0 }}</div>
+                                <small class="text-muted">Câu hỏi nhận câu trả lời</small>
                             </div>
                         </div>
                         <div class="col-md-4">
                             <div class="stat-card">
-                                <div class="stat-number">{{ survey.responses.count }}</div>
-                                <small class="text-muted">Người tham gia</small>
+                                <div class="stat-number" data-builder-attachment-count>{{ attachment_count|default:0 }}</div>
+                                <small class="text-muted">Tệp đính kèm</small>
                             </div>
                         </div>
                     </div>
@@ -374,7 +408,7 @@
                         <div class="list-group-item">
                             <div class="d-flex align-items-start">
                                 <span class="badge bg-primary me-2">{{ forloop.counter }}</span>
-                                <div class="flex-grow-1">{{ answer }}</div>
+                                <div class="flex-grow-1 builder-answer-text">{{ answer }}</div>
                             </div>
                         </div>
                         {% empty %}
@@ -383,7 +417,7 @@
                     </div>
                     {% if stat.total > 10 %}
                     <p class="text-muted mt-2">
-                        <small>Hiển thị 10 câu trả lời đầu tiên trong tổng số {{ stat.total }} câu trả lời</small>
+                        <small>Hiển thị 10 câu trả lời mới nhất trong tổng số {{ stat.total }} câu trả lời</small>
                     </p>
                     {% endif %}
                     
@@ -391,60 +425,65 @@
                     <p class="text-muted">Tổng số tệp đã tải lên: {{ stat.total }}</p>
                     <div class="list-group">
                         {% for att in stat.attachments %}
-                        <div class="list-group-item d-flex justify-content-between align-items-center">
-                            <div class="text-truncate me-3">
+                        <div class="list-group-item d-flex justify-content-between align-items-center builder-attachment">
+                            <div class="builder-attachment-name">
                                 <i class="bi bi-paperclip"></i>
                                 {{ att.original_name|default:att.file.name }}
                             </div>
-                            <a class="btn btn-sm btn-outline-primary" href="{{ att.file.url }}" target="_blank" rel="noopener">
-                                <i class="bi bi-box-arrow-up-right"></i> Mở
+                            <a class="btn btn-sm btn-outline-primary" href="{{ att.file.url }}" target="_blank" rel="noopener noreferrer" aria-label="Mở tệp {{ att.original_name|default:att.file.name }} trong thẻ mới">
+                                <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Mở
                             </a>
                         </div>
                         {% empty %}
                         <div class="alert alert-info">Chưa có tệp nào</div>
                         {% endfor %}
                     </div>
+                    {% if stat.total > 10 %}<p class="text-muted mt-2"><small>Hiển thị 10 tệp mới nhất trong tổng số {{ stat.total }} tệp đã tải lên</small></p>{% endif %}
                     {% else %}
-                    <p class="text-muted mb-3">Tổng số phản hồi: {{ stat.total }}</p>
+                    <p class="text-muted mb-2"><strong>{{ stat.total_answered }}</strong> phản hồi đã trả lời <span aria-hidden="true">·</span> <strong>{{ stat.total_selected }}</strong> lượt chọn</p>
+                    <p class="text-muted mb-2" id="builder-choice-denominator-{{ stat.question.pk }}">Tỷ lệ tính trên tổng {{ stat.total_selected }} lượt chọn.{% if stat.type == 'multiple' %} Mỗi phản hồi có thể chọn nhiều phương án.{% endif %}</p>
+                    <p class="form-text mb-3" id="builder-choice-help-{{ stat.question.pk }}">Các lựa chọn trùng nội dung được tính chung.{% if stat.has_historical_choices %} Các giá trị đã gửi không có trong danh sách hiện tại vẫn được tính và được đánh dấu “Ngoài lựa chọn hiện tại”.{% endif %}</p>
                     
                     <!-- Chart Container -->
-                    <div class="chart-container">
-                        <div class="chart-type-toggle">
-                            <div class="btn-group" role="group">
-                                <button type="button" class="btn btn-sm btn-outline-primary active" onclick="switchChart({{ forloop.counter }}, 'doughnut')">
-                                    <i class="bi bi-pie-chart"></i> Biểu đồ tròn
+                    <div class="chart-container" data-builder-chart="{{ forloop.counter }}">
+                        {{ stat.choices|json_script }}
+                        <div class="chart-type-toggle" hidden>
+                            <div class="btn-group" role="group" aria-label="Loại biểu đồ cho câu {{ forloop.counter }}">
+                                <button type="button" class="btn btn-sm btn-outline-primary active" data-builder-chart-type="doughnut" aria-pressed="true" onclick="switchChart({{ forloop.counter }}, 'doughnut', this)">
+                                    <i class="bi bi-pie-chart" aria-hidden="true"></i> Biểu đồ tròn
                                 </button>
-                                <button type="button" class="btn btn-sm btn-outline-primary" onclick="switchChart({{ forloop.counter }}, 'bar')">
-                                    <i class="bi bi-bar-chart"></i> Biểu đồ cột
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-builder-chart-type="bar" aria-pressed="false" onclick="switchChart({{ forloop.counter }}, 'bar', this)">
+                                    <i class="bi bi-bar-chart" aria-hidden="true"></i> Biểu đồ cột
                                 </button>
                             </div>
                         </div>
                         
                         <div class="chart-wrapper">
-                            <div class="chart-canvas">
-                                <canvas id="chart-{{ forloop.counter }}" data-chart-id="{{ forloop.counter }}"></canvas>
+                            <div class="chart-canvas" hidden>
+                                <canvas id="chart-{{ forloop.counter }}" data-chart-id="{{ forloop.counter }}" aria-hidden="true"></canvas>
                             </div>
                             
-                            <div class="chart-data">
+                            <div class="chart-data" aria-describedby="builder-choice-denominator-{{ stat.question.pk }} builder-choice-help-{{ stat.question.pk }}">
                                 {% for choice_stat in stat.choices %}
                                 <div class="mb-3">
-                                    <div class="d-flex justify-content-between mb-1">
-                                        <span>{{ choice_stat.option }}</span>
-                                        <span class="fw-bold">{{ choice_stat.count }} ({{ choice_stat.percentage }}%)</span>
+                                    <div class="builder-choice-row mb-1">
+                                        <span class="builder-choice-label" id="builder-choice-{{ stat.question.pk }}-{{ forloop.counter0 }}"><span class="builder-choice-swatch" data-builder-choice-swatch aria-hidden="true"></span><span class="builder-choice-text">{{ choice_stat.label }}{% if choice_stat.is_historical %}<small class="badge bg-light text-dark border builder-choice-historical">Ngoài lựa chọn hiện tại</small>{% endif %}</span></span>
+                                        <span class="fw-bold builder-choice-value">{{ choice_stat.count }} lượt chọn ({{ choice_stat.percentage|floatformat:1 }}%)</span>
                                     </div>
                                     <div class="progress">
                                         <div class="progress-bar {% if choice_stat.percentage == 100 %}full-width{% endif %}" 
                                              role="progressbar" 
-                                             data-percentage="{{ choice_stat.percentage }}"
-                                             style="width: 0%"
-                                             aria-valuenow="{{ choice_stat.percentage }}" 
+                                             data-percentage="{{ choice_stat.percentage|unlocalize }}"
+                                             style="width: {{ choice_stat.percentage|unlocalize }}%"
+                                             aria-labelledby="builder-choice-{{ stat.question.pk }}-{{ forloop.counter0 }}"
+                                             aria-valuenow="{{ choice_stat.percentage|unlocalize }}"
                                              aria-valuemin="0" 
                                              aria-valuemax="100">
-                                            {{ choice_stat.percentage }}%
+                                            {{ choice_stat.percentage|floatformat:1 }}%
                                         </div>
                                     </div>
                                 </div>
-                                {% endfor %}
+                                {% empty %}<p class="text-muted mb-0">Câu hỏi này chưa có phương án để thống kê.</p>{% endfor %}
                             </div>
                         </div>
                     </div>
@@ -711,25 +750,45 @@ const surveyIsQuiz = false;
 
 // Chart data storage
 const chartInstances = {};
-const chartData = {
-    {% for stat in stats %}
-    {% if stat.type == 'single' or stat.type == 'multiple' %}
-    {{ forloop.counter }}: {
-        labels: [{% for choice_stat in stat.choices %}'{{ choice_stat.option|escapejs }}'{% if not forloop.last %}, {% endif %}{% endfor %}],
-        data: [{% for choice_stat in stat.choices %}{{ choice_stat.count }}{% if not forloop.last %}, {% endif %}{% endfor %}]
-    },
-    {% endif %}
-    {% endfor %}
-};
+const chartData = {};
+document.querySelectorAll('#results-pane [data-builder-chart]').forEach(container => {
+    const source = container.querySelector('script[type="application/json"]');
+    if (!source) return;
+    try {
+        const choices = JSON.parse(source.textContent);
+        if (!Array.isArray(choices)) return;
+        const colors = generateColors(choices.length);
+        container.querySelectorAll('[data-builder-choice-swatch]').forEach((swatch, index) => {
+            swatch.style.backgroundColor = colors[index];
+        });
+        chartData[container.dataset.builderChart] = {
+            container,
+            colors,
+            labels: choices.map(choice => `${choice.label}${choice.is_historical ? ' (Ngoài lựa chọn hiện tại)' : ''}`),
+            data: choices.map(choice => Number(choice.count) || 0),
+            percentages: choices.map(choice => Number(choice.percentage) || 0)
+        };
+    } catch (error) {
+        // The visible counts remain available if chart data cannot be read.
+    }
+});
+
+function chartPercentage(data, index) {
+    const total = data.data.reduce((sum, value) => sum + value, 0);
+    const percentage = Number(data.percentages[index]);
+    return total > 0 && Number.isFinite(percentage) ? percentage.toFixed(1) : '0.0';
+}
 
 // Animate progress bars on page load
 function animateProgressBars() {
-    const progressBars = document.querySelectorAll('.progress-bar[data-percentage]');
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const progressBars = document.querySelectorAll('#results-pane .progress-bar[data-percentage]');
     
     // Use setTimeout to ensure DOM is ready
     setTimeout(() => {
         progressBars.forEach((bar, index) => {
-            const percentage = parseFloat(bar.dataset.percentage);
+            const percentage = Number(bar.dataset.percentage);
+            if (!Number.isFinite(percentage)) return;
             
             // Stagger animation for multiple bars
             setTimeout(() => {
@@ -745,30 +804,40 @@ function animateProgressBars() {
     }, 100);
 }
 
-// Generate beautiful colors
+// Keep a color available for every choice, including large historical sets.
 function generateColors(count) {
     const colors = [
         '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF',
-        '#FF9F40', '#FF6384', '#C9CBCF', '#4BC0C0', '#FF9F40',
-        '#36A2EB', '#FFCE56', '#9966FF', '#FF6384', '#36A2EB'
+        '#FF9F40'
     ];
-    return colors.slice(0, count);
+    return Array.from({length: count}, (_, index) => colors[index] || `hsl(${(index * 137.508) % 360}, 65%, 48%)`);
 }
 
 // Create chart
 function createChart(chartId, type = 'doughnut') {
+    if (typeof Chart !== 'function') return false;
     const canvas = document.getElementById(`chart-${chartId}`);
-    if (!canvas) return;
+    if (!canvas) return false;
     
     const data = chartData[chartId];
-    if (!data) return;
+    if (!data) return false;
+
+    const controls = data.container.querySelector('.chart-type-toggle');
+    canvas.parentElement.hidden = false;
+    if (controls) controls.hidden = false;
     
     // Destroy existing chart if any
     if (chartInstances[chartId]) {
         chartInstances[chartId].destroy();
+        delete chartInstances[chartId];
     }
     
     const ctx = canvas.getContext('2d');
+    if (!ctx) {
+        canvas.parentElement.hidden = true;
+        if (controls) controls.hidden = true;
+        return false;
+    }
     
     const config = {
         type: type,
@@ -776,7 +845,7 @@ function createChart(chartId, type = 'doughnut') {
             labels: data.labels,
             datasets: [{
                 data: data.data,
-                backgroundColor: generateColors(data.labels.length),
+                backgroundColor: data.colors,
                 borderWidth: 2,
                 borderColor: '#fff'
             }]
@@ -785,39 +854,14 @@ function createChart(chartId, type = 'doughnut') {
             responsive: true,
             maintainAspectRatio: true,
             plugins: {
-                legend: {
-                    position: 'bottom',
-                    labels: {
-                        padding: 15,
-                        font: {
-                            size: 12
-                        },
-                        generateLabels: function(chart) {
-                            const data = chart.data;
-                            if (data.labels.length && data.datasets.length) {
-                                return data.labels.map((label, i) => {
-                                    const value = data.datasets[0].data[i];
-                                    const total = data.datasets[0].data.reduce((a, b) => a + b, 0);
-                                    const percentage = ((value / total) * 100).toFixed(1);
-                                    return {
-                                        text: `${label}: ${value} (${percentage}%)`,
-                                        fillStyle: data.datasets[0].backgroundColor[i],
-                                        hidden: false,
-                                        index: i
-                                    };
-                                });
-                            }
-                            return [];
-                        }
-                    }
-                },
+                legend: {display: false},
                 tooltip: {
                     callbacks: {
                         label: function(context) {
                             const label = context.label || '';
-                            const value = context.parsed || context.raw;
-                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                            const percentage = ((value / total) * 100).toFixed(1);
+                            const value = typeof context.raw === 'number' && Number.isFinite(context.raw)
+                                ? context.raw : Number(context.dataset.data[context.dataIndex]) || 0;
+                            const percentage = chartPercentage(data, context.dataIndex);
                             return `${label}: ${value} (${percentage}%)`;
                         }
                     }
@@ -826,7 +870,7 @@ function createChart(chartId, type = 'doughnut') {
             animation: {
                 animateScale: true,
                 animateRotate: true,
-                duration: 1000,
+                duration: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1000,
                 easing: 'easeOutQuart'
             }
         }
@@ -845,24 +889,33 @@ function createChart(chartId, type = 'doughnut') {
         config.options.plugins.legend.display = false;
     }
     
-    chartInstances[chartId] = new Chart(ctx, config);
+    try {
+        chartInstances[chartId] = new Chart(ctx, config);
+        return true;
+    } catch (error) {
+        canvas.parentElement.hidden = true;
+        if (controls) controls.hidden = true;
+        return false;
+    }
 }
 
 // Switch chart type
-function switchChart(chartId, type) {
-    // Update button states
-    const buttons = event.target.closest('.btn-group').querySelectorAll('.btn');
-    buttons.forEach(btn => btn.classList.remove('active'));
-    event.target.classList.add('active');
-    
-    // Recreate chart with new type
-    createChart(chartId, type);
+function switchChart(chartId, type, button) {
+    if (!button || !['doughnut', 'bar'].includes(type)) return;
+    const group = button.closest('.btn-group');
+    if (!group || !createChart(chartId, type)) return;
+    group.querySelectorAll('button[data-builder-chart-type]').forEach(item => {
+        const active = item === button;
+        item.classList.toggle('active', active);
+        item.setAttribute('aria-pressed', String(active));
+    });
 }
 
 // Initialize all charts
 function initCharts() {
     Object.keys(chartData).forEach(chartId => {
-        createChart(chartId, 'doughnut');
+        const activeButton = chartData[chartId].container.querySelector('[data-builder-chart-type][aria-pressed="true"]');
+        createChart(chartId, activeButton ? activeButton.dataset.builderChartType : 'doughnut');
     });
 }
 

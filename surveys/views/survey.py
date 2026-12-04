@@ -9,9 +9,9 @@ from django.urls import reverse
 from urllib.parse import urlencode
 
 from ..models import Survey, SurveyCollaborator
-from ..models import ResponseAttachment
 from ..forms import SurveyForm
 from ..permissions import SurveyAccess, get_survey_access
+from ..response_results import ANSWER_TYPES, build_statistics
 from ..tokens import make_survey_token, parse_survey_token
 
 
@@ -226,73 +226,12 @@ def _survey_detail_core(request, pk):
             reverse('surveys:survey_edit_token', args=[make_survey_token(survey.pk)])
         )
         responses = survey.responses.all()
-        total_responses_count = responses.count()
-
-        stats = []
-        for question in questions:
-            question_id_str = str(question.id)
-
-            if question.question_type not in ['text', 'single', 'multiple', 'upload']:
-                continue
-
-            if question.question_type == 'text':
-                text_answers = []
-                for response in responses:
-                    if response.response_data and question_id_str in response.response_data:
-                        answer_value = response.response_data[question_id_str]
-                        if isinstance(answer_value, str) and answer_value.strip():
-                            text_answers.append(answer_value)
-
-                stats.append({
-                    'question': question,
-                    'type': 'text',
-                    'answers': text_answers[:10],
-                    'total': len(text_answers)
-                })
-            elif question.question_type == 'upload':
-                q_attachments = (
-                    ResponseAttachment.objects
-                    .filter(response__survey=survey, question=question)
-                    .order_by("-uploaded_at")
-                )
-                stats.append({
-                    'question': question,
-                    'type': 'upload',
-                    'attachments': list(q_attachments[:10]),
-                    'total': q_attachments.count(),
-                })
-            else:
-                choice_stats = []
-                if question.options:
-                    for idx, option_text in enumerate(question.options):
-                        count = 0
-                        for response in responses:
-                            if response.response_data and question_id_str in response.response_data:
-                                answer_value = response.response_data[question_id_str]
-                                if question.question_type == 'single':
-                                    if answer_value == option_text:
-                                        count += 1
-                                elif question.question_type == 'multiple':
-                                    if isinstance(answer_value, list) and option_text in answer_value:
-                                        count += 1
-
-                        percentage = (count / total_responses_count * 100) if total_responses_count > 0 else 0
-                        choice_stats.append({
-                            'option': option_text,
-                            'index': idx,
-                            'count': count,
-                            'percentage': round(percentage, 1)
-                        })
-
-                stats.append({
-                    'question': question,
-                    'type': question.question_type,
-                    'choices': choice_stats,
-                    'total': total_responses_count
-                })
-
+        answer_questions = [question for question in questions if question.question_type in ANSWER_TYPES]
+        stats = build_statistics(answer_questions, responses, responses_count)
         context['stats'] = stats
-        context['total_responses'] = total_responses_count
+        context['total_responses'] = responses_count
+        context['question_count'] = len(answer_questions)
+        context['attachment_count'] = sum(stat['total'] for stat in stats if stat['type'] == 'upload')
         context['responses'] = responses
 
     return render(request, template_name, context)

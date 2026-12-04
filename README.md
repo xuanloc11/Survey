@@ -141,6 +141,7 @@ không khôi phục nội dung của trường tải tệp.
 - Nhóm người trả lời dựa trên tài khoản liên kết hiện tại. Phản hồi của tài khoản đã xóa thuộc nhóm **Không gắn tài khoản**.
 - Danh sách hiển thị 12 phản hồi mỗi trang; thống kê và file xuất gồm tất cả phản hồi khớp bộ lọc.
 - File xuất chỉ có các câu hỏi nhận câu trả lời, bỏ qua khối tiêu đề/mô tả/hình ảnh/video.
+- Tab **Kết quả** trong trình soạn dùng cùng cách tính với trang kết quả đầy đủ: giữ đáp án đã đổi tên hoặc xóa khỏi lựa chọn hiện tại, gộp nhãn trùng và tính tỷ lệ trên tổng lượt chọn. Mẫu câu trả lời văn bản và tệp hiển thị tối đa 10 mục mới nhất.
 - CSV có một BOM UTF-8; nội dung có thể bị bảng tính hiểu là công thức được thêm dấu nháy đơn. Excel lưu tiêu đề và câu trả lời dưới dạng văn bản.
 
 ## Lưu nội dung khi soạn khảo sát
