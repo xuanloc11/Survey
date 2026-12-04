@@ -1,76 +1,63 @@
 {% extends 'base.html' %}
+{% load static tz %}
 
 {% block title %}Cảm ơn bạn đã tham gia - {{ survey.title }}{% endblock %}
+{% block body_class %}survey-thankyou-page{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'surveys/css/survey_thankyou.css' %}">
+{% endblock %}
 
 {% block content %}
-<div class="card">
-    <div class="card-body text-center py-5">
-        <div class="mb-4">
-            <i class="bi bi-check-circle-fill text-success" style="font-size: 80px;"></i>
-        </div>
-        
-        <h2 class="mb-3">Cảm ơn bạn đã tham gia!</h2>
-        
-        <p class="lead text-muted mb-4">
-            Câu trả lời của bạn đã được ghi nhận thành công.
-        </p>
-        
-        <div class="alert alert-success mx-auto" style="max-width: 600px;">
-            <h5 class="alert-heading mb-2">
-                <i class="bi bi-envelope-check"></i> Email xác nhận
-            </h5>
-            <p class="mb-0">
-                {% if user_email %}
-                Chúng tôi đã gửi email xác nhận đến <strong>{{ user_email }}</strong>
-                {% else %}
-                Cảm ơn bạn đã hoàn thành khảo sát!
-                {% endif %}
-            </p>
-        </div>
-        
-        <div class="card mx-auto mt-4" style="max-width: 500px; background-color: #f8f9fa;">
-            <div class="card-body">
-                <h5 class="card-title mb-3">
-                    <i class="bi bi-clipboard-check"></i> {{ survey.title }}
-                </h5>
-                {% if survey.description %}
-                <p class="card-text text-muted small">{{ survey.description|truncatewords:30 }}</p>
-                {% endif %}
-                <div class="text-muted small mt-3">
-                    <i class="bi bi-clock"></i> Hoàn thành lúc: {{ completion_time|date:"d/m/Y H:i" }}
-                </div>
+<article class="survey-thankyou">
+    <header class="thankyou-header">
+        <p class="thankyou-eyebrow"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Hoàn thành khảo sát</p>
+        <h1>Cảm ơn bạn đã tham gia!</h1>
+        <p class="thankyou-intro text-muted mb-0">Phản hồi của bạn đã được lưu thành công.</p>
+    </header>
+
+    <section class="thankyou-summary" aria-labelledby="thankyou-survey-heading">
+        <h2 id="thankyou-survey-heading">{{ survey.title }}</h2>
+        {% if survey.description %}
+        <p class="thankyou-description text-muted">{{ survey.description }}</p>
+        {% endif %}
+        <dl class="thankyou-metadata">
+            <div>
+                <dt>Mã phản hồi</dt>
+                <dd class="fw-semibold">#{{ response.pk }}</dd>
             </div>
-        </div>
-        
-        <div class="mt-5">
-            <a href="{% url 'surveys:home' %}" class="btn btn-primary btn-lg">
-                <i class="bi bi-house-door"></i> Về trang chủ
-            </a>
-        </div>
-        
-        <div class="mt-4 text-muted small">
-            <p class="mb-0">
-                <i class="bi bi-info-circle"></i> Nếu bạn có bất kỳ câu hỏi nào, vui lòng liên hệ với người tạo khảo sát.
-            </p>
-        </div>
-    </div>
-</div>
+            <div>
+                <dt>Hoàn thành lúc</dt>
+                <dd><time datetime="{{ completion_time|date:'c' }}">{{ completion_time|localtime|date:"d/m/Y H:i" }}</time></dd>
+            </div>
+        </dl>
+    </section>
 
-<style>
-.card-body.text-center {
-    animation: fadeIn 0.6s ease-in;
-}
+    {% if confirmation_email_status != 'not_requested' %}
+    <section class="thankyou-email alert {% if confirmation_email_status == 'sent' %}alert-success{% elif confirmation_email_status == 'failed' %}alert-warning{% else %}alert-info{% endif %}" aria-labelledby="thankyou-email-heading">
+        <h2 class="h5" id="thankyou-email-heading"><i class="bi {% if confirmation_email_status == 'sent' %}bi-envelope-check{% elif confirmation_email_status == 'failed' %}bi-envelope-exclamation{% else %}bi-envelope{% endif %}" aria-hidden="true"></i> Email xác nhận</h2>
+        {% if confirmation_email_status == 'sent' %}
+        <p>Hệ thống email đã chấp nhận thư xác nhận gửi đến <strong>{{ confirmation_email_recipient }}</strong>.</p>
+        <p class="mb-0">Trạng thái này không bảo đảm thư đã đến hộp thư của bạn.</p>
+        {% elif confirmation_email_status == 'failed' %}
+        <p>Phản hồi của bạn đã được lưu, nhưng hệ thống chưa gửi được email xác nhận.</p>
+        <p class="mb-0">Bạn không cần gửi lại phản hồi.</p>
+        {% elif confirmation_email_status == 'no_email' %}
+        <p class="mb-0">Phản hồi của bạn đã được lưu. Không có địa chỉ email nhận thư xác nhận nên hệ thống không gửi email.</p>
+        {% else %}
+        <p>Phiên hiện tại không có thông tin xác nhận email đã được gửi hay chưa.</p>
+        <p class="mb-0">Điều này không ảnh hưởng đến phản hồi đã lưu của bạn.</p>
+        {% endif %}
+    </section>
+    {% endif %}
 
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-        transform: translateY(20px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-</style>
+    <nav class="thankyou-actions" aria-label="Liên kết sau khi hoàn thành khảo sát">
+        {% if survey.allow_review_response %}
+        <a href="{% url 'surveys:survey_review_response' response_id=response.pk %}" class="btn btn-primary"><i class="bi bi-chat-square-text" aria-hidden="true"></i> Xem lại câu trả lời</a>
+        {% endif %}
+        <a href="{% url 'surveys:home' %}" class="btn {% if survey.allow_review_response %}btn-outline-primary{% else %}btn-primary{% endif %}"><i class="bi bi-house-door" aria-hidden="true"></i> Về trang chủ</a>
+    </nav>
+
+    <p class="thankyou-help text-muted mb-0"><i class="bi bi-info-circle" aria-hidden="true"></i> Nếu bạn có câu hỏi, vui lòng liên hệ với người tạo khảo sát.</p>
+</article>
 {% endblock %}
 

@@ -30,6 +30,42 @@ from .utils import get_client_ip
 logger = logging.getLogger(__name__)
 
 
+def _record_response_confirmation(request, survey, response):
+    status = 'not_requested'
+    recipient = ''
+    if not survey.allow_review_response and survey.send_confirmation_email:
+        email = (request.user.email or '').strip() if request.user.is_authenticated else ''
+        if not email:
+            status = 'no_email'
+        else:
+            status = 'failed'
+            try:
+                from django.template.loader import render_to_string
+
+                html_message = render_to_string('surveys/email/survey_confirmation.html', {
+                    'survey': survey,
+                    'user_email': email,
+                    'completion_time': response.submitted_at,
+                })
+                sent = send_mail(
+                    subject=f'Cảm ơn bạn đã tham gia: {survey.title}',
+                    message=f'Cảm ơn bạn đã hoàn thành khảo sát "{survey.title}". Câu trả lời của bạn đã được ghi nhận.',
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[email],
+                    html_message=html_message,
+                    fail_silently=False,
+                )
+                if sent == 1:
+                    status = 'sent'
+                    recipient = email
+            except Exception:
+                # Sending email must not invalidate an already saved response.
+                logger.warning('Could not send confirmation email for response %s', response.pk)
+    request.session[f'survey_confirmation_email_{survey.pk}'] = {
+        'response_id': response.pk, 'status': status, 'recipient': recipient,
+    }
+
+
 def _render_take_form(
     request, survey, questions, form, back_url, captcha_error=None,
     *, preview_mode=False, preview_success=False,
@@ -196,12 +232,9 @@ def survey_take(request, pk):
             if survey.allow_review_response:
                 messages.info(request, 'Bạn đã tham gia khảo sát này rồi! Đang chuyển đến xem lại câu trả lời của bạn.')
                 return redirect('surveys:survey_review_response', response_id=existing_response.id)
-            elif survey.send_confirmation_email:
-                messages.info(request, 'Bạn đã tham gia khảo sát này rồi!')
-                return redirect('surveys:survey_thankyou', pk=pk)
             else:
                 messages.info(request, 'Bạn đã tham gia khảo sát này rồi!')
-                return redirect('surveys:survey_detail', pk=pk)
+                return redirect('surveys:survey_thankyou', pk=pk)
     else:
         if request.session.get(done_session_key) and survey.one_response_only:
             response_id_key = f'survey_response_{survey.id}'
@@ -214,7 +247,7 @@ def survey_take(request, pk):
                 if survey.allow_review_response:
                     messages.info(request, 'Bạn đã tham gia khảo sát này rồi! Đang chuyển đến xem lại câu trả lời của bạn.')
                     return redirect('surveys:survey_review_response', response_id=own_response.pk)
-                elif not survey.allow_review_response and survey.send_confirmation_email:
+                else:
                     messages.info(request, 'Bạn đã tham gia khảo sát này rồi!')
                     return redirect('surveys:survey_thankyou', pk=pk)
             messages.info(request, 'Bạn đã tham gia khảo sát này rồi từ phiên trình duyệt này!')
@@ -265,38 +298,13 @@ def survey_take(request, pk):
         response_id_key = f'survey_response_{survey.id}'
         request.session[response_id_key] = response.id
         remember_anonymous_response(request, response)
+        _record_response_confirmation(request, survey, response)
 
         messages.success(request, 'Cảm ơn bạn đã tham gia khảo sát!')
 
         if survey.allow_review_response:
             return redirect('surveys:survey_review_response', response_id=response.id)
-        else:
-            if survey.send_confirmation_email and request.user.is_authenticated and request.user.email:
-                try:
-                    from django.template.loader import render_to_string
-
-                    email_context = {
-                        'survey': survey,
-                        'user_email': request.user.email,
-                        'completion_time': timezone.now(),
-                    }
-
-                    html_message = render_to_string('surveys/email/survey_confirmation.html', email_context)
-
-                    send_mail(
-                        subject=f'Cảm ơn bạn đã tham gia: {survey.title}',
-                        message=f'Cảm ơn bạn đã hoàn thành khảo sát "{survey.title}". Câu trả lời của bạn đã được ghi nhận.',
-                        from_email=settings.DEFAULT_FROM_EMAIL,
-                        recipient_list=[request.user.email],
-                        html_message=html_message,
-                        fail_silently=True,
-                    )
-                except Exception:
-                    pass
-
-                return redirect('surveys:survey_thankyou', pk=pk)
-            else:
-                return redirect('surveys:survey_detail', pk=pk)
+        return redirect('surveys:survey_thankyou', pk=pk)
 
     return _render_take_form(request, survey, questions, form, back_url)
 
@@ -408,17 +416,50 @@ def survey_review_response(request, response_id):
     })
 
 
+@never_cache
+@require_GET
 def survey_thankyou(request, pk):
-    survey = get_object_or_404(Survey, pk=pk)
+    if not valid_response_id(pk):
+        return HttpResponseNotFound('Không tìm thấy xác nhận phản hồi.')
+    survey = Survey.objects.filter(pk=pk, is_deleted=False).first()
+    if survey is None:
+        return HttpResponseNotFound('Không tìm thấy xác nhận phản hồi.')
 
-    user_email = None
-    if request.user.is_authenticated:
-        user_email = request.user.email
+    response = None
+    latest_id = request.session.get(f'survey_response_{survey.pk}')
+    if valid_response_id(latest_id):
+        latest = survey.responses.filter(pk=latest_id).first()
+        if latest and (
+            has_anonymous_response_receipt(request, latest)
+            or (request.user.is_authenticated and latest.respondent_id == request.user.pk)
+        ):
+            response = latest
+    if response is None and request.user.is_authenticated:
+        response = survey.responses.filter(respondent=request.user).order_by('-submitted_at', '-pk').first()
+    if response is None:
+        return HttpResponseNotFound('Không tìm thấy xác nhận phản hồi.')
 
+    status = 'unknown'
+    recipient = ''
+    confirmation = request.session.get(f'survey_confirmation_email_{survey.pk}')
+    if (
+        isinstance(confirmation, dict)
+        and valid_response_id(confirmation.get('response_id'))
+        and confirmation['response_id'] == response.pk
+        and confirmation.get('status') in ('sent', 'failed', 'no_email', 'not_requested')
+    ):
+        saved_recipient = confirmation.get('recipient')
+        if confirmation['status'] != 'sent':
+            status = confirmation['status']
+        elif isinstance(saved_recipient, str) and saved_recipient.strip():
+            status = 'sent'
+            recipient = saved_recipient
     return render(request, 'surveys/survey_management/survey_thankyou.html', {
         'survey': survey,
-        'user_email': user_email,
-        'completion_time': timezone.now(),
+        'response': response,
+        'completion_time': response.submitted_at,
+        'confirmation_email_status': status,
+        'confirmation_email_recipient': recipient,
     })
 
 

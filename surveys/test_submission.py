@@ -373,7 +373,7 @@ class SurveySubmissionTests(TestCase):
         scenarios = (
             (True, True, 'surveys:survey_review_response', False),
             (False, True, 'surveys:survey_thankyou', True),
-            (False, False, 'surveys:survey_detail', False),
+            (False, False, 'surveys:survey_thankyou', False),
         )
         with patch('surveys.views.take.send_mail', return_value=1) as send_mail:
             for review, confirmation, destination, sends_email in scenarios:
