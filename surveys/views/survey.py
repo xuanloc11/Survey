@@ -123,13 +123,13 @@ def survey_edit(request, pk):
         return redirect('surveys:survey_detail', pk=survey.pk)
 
     if request.method == 'POST':
+        existing_password = survey.password
         form = SurveyForm(request.POST, request.FILES, instance=survey)
         if form.is_valid():
             survey = form.save(commit=False)
             survey.is_quiz = False
             raw_password = form.cleaned_data.get('password')
-            if raw_password:
-                survey.password = make_password(raw_password)
+            survey.password = make_password(raw_password) if raw_password else existing_password
             survey.save()
             messages.success(request, 'Đã cập nhật khảo sát thành công!')
             return redirect('surveys:survey_detail_token', token=make_survey_token(survey.pk))
@@ -218,6 +218,7 @@ def _survey_detail_core(request, pk):
     }
 
     if can_edit:
+        context['settings_form'] = SurveyForm(instance=survey)
         context['share_link_edit'] = request.build_absolute_uri(
             reverse('surveys:survey_edit_token', args=[make_survey_token(survey.pk)])
         )

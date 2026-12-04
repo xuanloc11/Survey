@@ -15,8 +15,8 @@ class SurveyForm(forms.ModelForm):
             'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 4, 'placeholder': 'Nhập mô tả khảo sát'}),
             'header_image': forms.ClearableFileInput(attrs={'class': 'form-control'}),
             'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
-            'starts_at': forms.DateTimeInput(attrs={'class': 'form-control', 'type': 'datetime-local'}),
-            'expires_at': forms.DateTimeInput(attrs={'class': 'form-control', 'type': 'datetime-local'}),
+            'starts_at': forms.DateTimeInput(format='%Y-%m-%dT%H:%M', attrs={'class': 'form-control', 'type': 'datetime-local'}),
+            'expires_at': forms.DateTimeInput(format='%Y-%m-%dT%H:%M', attrs={'class': 'form-control', 'type': 'datetime-local'}),
             'max_responses': forms.NumberInput(attrs={'class': 'form-control', 'min': 1, 'placeholder': 'Ví dụ: 100'}),
             'password': forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'Nhập mật khẩu khảo sát (tùy chọn)'}, render_value=False),
             'whitelist_emails': forms.Textarea(attrs={'class': 'form-control', 'rows': 4, 'placeholder': 'vd: user1@gmail.com\\nuser2@gmail.com'}),
@@ -39,7 +39,7 @@ class SurveyForm(forms.ModelForm):
             'one_response_only': 'Chỉ cho phép trả lời 1 lần',
         }
         help_texts = {
-            'password': 'Để trống nếu không yêu cầu mật khẩu. Khi sửa, nhập giá trị mới để thay đổi.',
+            'password': 'Khi tạo, để trống nếu không yêu cầu mật khẩu. Khi sửa, để trống để giữ nguyên hoặc nhập mật khẩu mới để thay đổi.',
             'whitelist_emails': 'Chỉ các email này mới được tham gia và xuất kết quả (để trống nếu không giới hạn).',
             'allow_review_response': 'Cho phép người trả lời xem lại câu trả lời của mình sau khi gửi.',
             'send_confirmation_email': 'Gửi email cảm ơn đến người trả lời (chỉ hoạt động khi TẮT tính năng xem lại câu trả lời).',
@@ -49,22 +49,35 @@ class SurveyForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['password'].initial = ''
-        # Prevent selecting past dates in UI (server timezone)
+        self._original_schedule = {
+            name: getattr(self.instance, name) if not self.instance._state.adding else None
+            for name in ('starts_at', 'expires_at')
+        }
         min_dt = timezone.localtime(timezone.now()).strftime('%Y-%m-%dT%H:%M')
-        self.fields['starts_at'].widget.attrs['min'] = min_dt
-        self.fields['expires_at'].widget.attrs['min'] = min_dt
+        for name, original in self._original_schedule.items():
+            original_value = timezone.localtime(original).strftime('%Y-%m-%dT%H:%M') if original else min_dt
+            self.fields[name].widget.attrs['min'] = min(min_dt, original_value)
 
     def clean(self):
         cleaned = super().clean()
+        now = timezone.now()
+        messages = {
+            'starts_at': 'Không được chọn thời gian bắt đầu trong quá khứ.',
+            'expires_at': 'Không được chọn thời gian hết hạn trong quá khứ.',
+        }
+        for name, original in self._original_schedule.items():
+            value = cleaned.get(name)
+            if value is None:
+                continue
+            # datetime-local displays minutes; preserve the full saved timestamp
+            # when the user submits that unchanged value.
+            if original and value in (original, original.replace(second=0, microsecond=0)):
+                cleaned[name] = original
+            elif value < now:
+                self.add_error(name, messages[name])
+
         starts_at = cleaned.get('starts_at')
         expires_at = cleaned.get('expires_at')
-
-        now = timezone.now()
-        # Disallow choosing past datetime (both start and expire)
-        if starts_at and starts_at < now:
-            self.add_error('starts_at', 'Không được chọn thời gian bắt đầu trong quá khứ.')
-        if expires_at and expires_at < now:
-            self.add_error('expires_at', 'Không được chọn thời gian hết hạn trong quá khứ.')
         if starts_at and expires_at and expires_at < starts_at:
             self.add_error('expires_at', 'Thời gian hết hạn phải sau thời gian bắt đầu.')
 

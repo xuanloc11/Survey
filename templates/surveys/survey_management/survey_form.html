@@ -46,6 +46,22 @@
                 {% endif %}
             </div>
 
+            {% if survey %}
+            <div class="mb-3">
+                <div class="form-check form-switch">
+                    {{ form.is_active }}
+                    <label class="form-check-label" for="{{ form.is_active.id_for_label }}">
+                        {{ form.is_active.label }}
+                    </label>
+                </div>
+                <small class="form-text text-muted">Khảo sát chỉ nhận phản hồi khi được bật và đáp ứng lịch, giới hạn đã đặt.</small>
+                {% if form.is_active.errors %}
+                <div class="text-danger small">{{ form.is_active.errors }}</div>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            <p class="form-text mb-3">{% if form.instance.pk %}Bạn có thể giữ nguyên các mốc thời gian đã lưu. {% endif %}Mốc thời gian mới không được ở quá khứ.</p>
             <div class="row">
                 <div class="col-md-6 mb-3">
                     <label for="{{ form.starts_at.id_for_label }}" class="form-label">
