@@ -2,7 +2,53 @@
 
 {% block title %}{{ title }}{% endblock %}
 
+{% block extra_css %}
+<style>
+.legacy-choice-page,
+.legacy-choice-page :is(.card, .card-header, .card-body, .choice-actions, .choice-submit-actions) {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+.legacy-choice-page .form-control {
+    min-height: 2.75rem;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 1rem;
+}
+.legacy-choice-page :is(.choice-actions, .choice-submit-actions) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    justify-content: space-between;
+}
+.legacy-choice-page .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    white-space: normal;
+}
+.legacy-choice-page .choice-options {
+    padding-left: 1.5rem;
+}
+@media (max-width: 575.98px) {
+    .legacy-choice-page .choice-actions > *,
+    .legacy-choice-page .choice-submit-actions .btn {
+        flex: 1 1 100%;
+        width: 100%;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .legacy-choice-page .btn { transition: none; }
+}
+</style>
+{% endblock %}
+
 {% block content %}
+{% url 'surveys:survey_detail_token' token=survey_token as builder_url %}
+<div class="legacy-choice-page">
 <div class="card mb-4">
     <div class="card-header">
         <h3 class="mb-0">
@@ -11,67 +57,62 @@
         <small class="text-white">Câu hỏi: {{ question.text|truncatewords:10 }}</small>
     </div>
     <div class="card-body">
+        {% if choice_error %}
+        <div class="alert alert-danger" role="alert">{{ choice_error }}</div>
+        <div class="choice-actions mt-4">
+            <a href="{{ builder_url }}" class="btn btn-secondary">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> Quay lại
+            </a>
+        </div>
+        {% else %}
         <form method="post">
             {% csrf_token %}
-            
-            <div class="row">
-                <div class="col-md-8 mb-3">
-                    <label for="{{ form.text.id_for_label }}" class="form-label">
-                        {{ form.text.label }}
-                    </label>
-                    {{ form.text }}
-                    {% if form.text.errors %}
-                    <div class="text-danger small">{{ form.text.errors }}</div>
-                    {% endif %}
-                </div>
-
-                <div class="col-md-4 mb-3">
-                    <label for="{{ form.order.id_for_label }}" class="form-label">
-                        {{ form.order.label }}
-                    </label>
-                    {{ form.order }}
-                    {% if form.order.errors %}
-                    <div class="text-danger small">{{ form.order.errors }}</div>
-                    {% endif %}
-                </div>
+            <div class="mb-3">
+                <label for="{{ form.text.id_for_label }}" class="form-label">
+                    {{ form.text.label }}
+                </label>
+                {{ form.text }}
+                {% if form.text.help_text %}
+                <div class="form-text" id="{{ form.text.auto_id }}_helptext">{{ form.text.help_text }}</div>
+                {% endif %}
+                {% if form.text.errors %}
+                <div class="text-danger small">{{ form.text.errors }}</div>
+                {% endif %}
             </div>
 
-            <div class="d-flex justify-content-between mt-4">
-                <a href="{% url 'surveys:survey_detail' survey.pk %}" class="btn btn-secondary">
-                    <i class="bi bi-arrow-left"></i> Quay lại
+            <div class="choice-actions mt-4">
+                <a href="{{ builder_url }}" class="btn btn-secondary">
+                    <i class="bi bi-arrow-left" aria-hidden="true"></i> Quay lại
                 </a>
-                <div>
+                <div class="choice-submit-actions">
                     <button type="submit" name="add_another" class="btn btn-info">
-                        <i class="bi bi-plus-circle"></i> Lưu và thêm tiếp
+                        <i class="bi bi-plus-circle" aria-hidden="true"></i> Lưu và thêm tiếp
                     </button>
                     <button type="submit" class="btn btn-primary">
-                        <i class="bi bi-check-circle"></i> Lưu
+                        <i class="bi bi-check-circle" aria-hidden="true"></i> Lưu
                     </button>
                 </div>
             </div>
         </form>
+        {% endif %}
     </div>
 </div>
 
 <!-- Existing Choices -->
-{% if choices %}
+{% if options %}
 <div class="card">
     <div class="card-header">
         <h5 class="mb-0">Các lựa chọn hiện có</h5>
     </div>
     <div class="card-body">
-        <ul class="list-group">
-            {% for choice in choices %}
-            <li class="list-group-item d-flex justify-content-between align-items-center">
-                <span>
-                    <strong>{{ forloop.counter }}.</strong> {{ choice.text }}
-                </span>
-                <small class="text-muted">Thứ tự: {{ choice.order }}</small>
-            </li>
+        <ol class="choice-options mb-0">
+            {% for option in options %}
+            <li class="border rounded px-3 py-2 mb-2">{{ option }}</li>
             {% endfor %}
-        </ul>
+        </ol>
     </div>
 </div>
 {% endif %}
+</div>
 {% endblock %}
 

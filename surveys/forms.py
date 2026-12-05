@@ -4,6 +4,7 @@ from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
 from django.core.validators import MinValueValidator, ProhibitNullCharactersValidator
 from .models import Survey, Question, Response, UserProfile
+from .builder_validation import BuilderValidationError, validate_choice_text
 
 
 class SurveyHeaderImageInput(forms.ClearableFileInput):
@@ -199,6 +200,23 @@ class QuestionForm(forms.ModelForm):
             'order': 'Thứ tự',
             'is_required': 'Bắt buộc',
         }
+
+
+class ChoiceForm(forms.Form):
+    text = forms.CharField(
+        label='Nội dung lựa chọn',
+        help_text='Lựa chọn mới sẽ được thêm vào cuối danh sách.',
+        error_messages={'required': 'Vui lòng nhập nội dung lựa chọn không để trống.'},
+        widget=forms.TextInput(attrs={
+            'class': 'form-control', 'placeholder': 'Nhập nội dung lựa chọn',
+        }),
+    )
+
+    def clean_text(self):
+        try:
+            return validate_choice_text(self.cleaned_data['text'])
+        except BuilderValidationError as error:
+            raise forms.ValidationError(str(error), code='invalid_choice_text') from error
 
 
 class QuestionImageField(forms.ImageField):

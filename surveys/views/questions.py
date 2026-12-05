@@ -4,7 +4,8 @@ from django.contrib import messages
 from django.db import transaction
 
 from ..models import Survey, Question
-from ..forms import QuestionForm
+from ..forms import ChoiceForm, QuestionForm
+from ..builder_validation import BuilderValidationError, validate_choice_question
 from ..permissions import get_survey_access
 from ..tokens import make_survey_token
 
@@ -101,7 +102,9 @@ def question_delete(request, pk):
 
 @login_required
 def choice_add(request, question_pk):
-    question = get_object_or_404(Question, pk=question_pk, survey__is_deleted=False)
+    question = get_object_or_404(
+        Question.objects.select_related('survey'), pk=question_pk, survey__is_deleted=False,
+    )
     survey = question.survey
 
     access = get_survey_access(request.user, survey)
@@ -109,33 +112,44 @@ def choice_add(request, question_pk):
         messages.error(request, 'Bạn không có quyền thêm lựa chọn!')
         return redirect('surveys:survey_detail_token', token=make_survey_token(survey.pk))
 
-    if request.method == 'POST':
-        option_text = request.POST.get('text', '').strip()
-        if option_text:
-            with transaction.atomic():
-                get_object_or_404(Survey.objects.select_for_update(), pk=survey.pk, is_deleted=False)
-                question = get_object_or_404(Question.objects.select_for_update(), pk=question.pk)
-                if question.options is None:
-                    question.options = []
-                question.options.append(option_text)
+    form = ChoiceForm(request.POST if request.method == 'POST' else None)
+    choice_error = ''
+    try:
+        validate_choice_question(question)
+    except BuilderValidationError as error:
+        choice_error = str(error)
+
+    if request.method == 'POST' and not choice_error and form.is_valid():
+        with transaction.atomic():
+            get_object_or_404(Survey.objects.select_for_update(), pk=survey.pk, is_deleted=False)
+            question = get_object_or_404(
+                Question.objects.select_for_update(), pk=question.pk, survey_id=survey.pk,
+            )
+            # A concurrent edit may have changed the type or options since GET.
+            try:
+                validate_choice_question(question)
+            except BuilderValidationError as error:
+                choice_error = str(error)
+            else:
+                question.options = [*(question.options or []), form.cleaned_data['text']]
                 question.save(update_fields=['options'])
 
+        if not choice_error:
             if 'add_another' in request.POST:
                 messages.success(request, 'Đã thêm lựa chọn! Tiếp tục thêm...')
                 return redirect('surveys:choice_add', question_pk=question.pk)
             else:
                 messages.success(request, 'Đã thêm lựa chọn thành công!')
                 return redirect('surveys:survey_detail_token', token=make_survey_token(survey.pk))
-        else:
-            messages.error(request, 'Vui lòng nhập nội dung lựa chọn!')
-
-    options = question.options or []
 
     return render(request, 'surveys/choice/choice_form.html', {
+        'form': form,
         'question': question,
         'survey': survey,
-        'options': options,
-        'title': 'Thêm lựa chọn'
-    })
+        'survey_token': make_survey_token(survey.pk),
+        'options': (question.options or []) if not choice_error else [],
+        'choice_error': choice_error,
+        'title': 'Thêm lựa chọn',
+    }, status=400 if choice_error else 200)
 
 
