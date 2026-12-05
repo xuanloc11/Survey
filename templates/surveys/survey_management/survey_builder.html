@@ -542,14 +542,17 @@
                             <textarea class="form-control" id="id_description" name="description" rows="4">{{ survey.description }}</textarea>
                         </div>
                         <div class="mb-3">
-                            <label for="id_header_image" class="form-label">Ảnh tiêu đề</label>
-                            {% if survey.header_image %}
-                            <div class="mb-2">
-                                <img src="{{ survey.header_image.url }}" alt="Ảnh hiện tại" class="img-thumbnail" style="max-height: 150px;">
+                            <label for="{{ settings_form.header_image.id_for_label }}" class="form-label">{{ settings_form.header_image.label }}</label>
+                            {{ settings_form.header_image }}
+                            <div id="{{ settings_form.header_image.auto_id }}_help" class="form-text">
+                                {{ settings_form.header_image.help_text }}
+                                {% if settings_form.is_bound and settings_form.errors %}
+                                <div>Bạn cần chọn lại tệp nếu muốn tải ảnh mới sau khi sửa lỗi biểu mẫu.</div>
+                                {% endif %}
+                                {% if settings_form.header_image.errors %}
+                                <div class="text-danger small">{{ settings_form.header_image.errors }}</div>
+                                {% endif %}
                             </div>
-                            {% endif %}
-                            <input type="file" class="form-control" id="id_header_image" name="header_image" accept="image/*">
-                            <small class="text-muted">Để trống nếu không muốn thay đổi</small>
                         </div>
                         <div class="mb-3">
                             <div class="form-check">

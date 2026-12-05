@@ -4,7 +4,7 @@ Hệ thống khảo sát xây dựng bằng **Python/Django**: tạo khảo sát
 
 ## Tính năng chính
 
-- **Quản lý khảo sát**: tạo/sửa/xóa mềm, bật/tắt hoạt động, ảnh tiêu đề, thời gian bắt đầu/kết thúc.
+- **Quản lý khảo sát**: tạo/sửa/xóa mềm, bật/tắt hoạt động, thời gian bắt đầu/kết thúc; giữ, thay hoặc gỡ ảnh tiêu đề ngay trong trình soạn và biểu mẫu chỉnh sửa.
 - **Danh sách khảo sát**: tìm kiếm, lọc trạng thái và phân trang; thao tác hiển thị theo quyền.
 - **Thùng rác**: chủ khảo sát có thể khôi phục khảo sát đã xóa về trạng thái nháp, giữ nguyên câu hỏi và phản hồi.
 - **Câu hỏi**: text / single choice / multiple choice, bắt buộc/không bắt buộc, sắp xếp thứ tự.

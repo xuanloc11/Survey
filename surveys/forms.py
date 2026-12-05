@@ -6,6 +6,11 @@ from django.core.validators import ProhibitNullCharactersValidator
 from .models import Survey, Question, Response, UserProfile
 
 
+class SurveyHeaderImageInput(forms.ClearableFileInput):
+    template_name = 'surveys/widgets/header_image.html'
+    clear_checkbox_label = 'Gỡ ảnh hiện tại'
+
+
 class SurveyForm(forms.ModelForm):
     remove_password = forms.BooleanField(
         required=False,
@@ -24,7 +29,9 @@ class SurveyForm(forms.ModelForm):
         widgets = {
             'title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Nhập tiêu đề khảo sát'}),
             'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 4, 'placeholder': 'Nhập mô tả khảo sát'}),
-            'header_image': forms.ClearableFileInput(attrs={'class': 'form-control'}),
+            'header_image': SurveyHeaderImageInput(attrs={
+                'class': 'form-control', 'accept': 'image/*',
+            }),
             'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'starts_at': forms.DateTimeInput(format='%Y-%m-%dT%H:%M', attrs={'class': 'form-control', 'type': 'datetime-local'}),
             'expires_at': forms.DateTimeInput(format='%Y-%m-%dT%H:%M', attrs={'class': 'form-control', 'type': 'datetime-local'}),
@@ -54,6 +61,7 @@ class SurveyForm(forms.ModelForm):
             'one_response_only': 'Chỉ cho phép trả lời 1 lần',
         }
         help_texts = {
+            'header_image': 'Chọn một tệp ảnh để làm ảnh tiêu đề (tùy chọn).',
             'password': 'Khi tạo, để trống nếu không yêu cầu mật khẩu. Khi sửa, để trống để giữ nguyên hoặc nhập mật khẩu mới để thay đổi.',
             'whitelist_emails': 'Mỗi dòng một địa chỉ email. Chỉ các email trong danh sách được tham gia; để trống để không giới hạn email. Danh sách này không cấp quyền xem hoặc xuất kết quả.',
             'allow_review_response': 'Cho phép người trả lời xem lại câu trả lời của mình sau khi gửi.',
@@ -63,6 +71,12 @@ class SurveyForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if self.instance.header_image:
+            self.fields['header_image'].help_text = (
+                'Để trống để giữ nguyên ảnh. Chọn ảnh mới để thay hoặc chọn '
+                '“Gỡ ảnh hiện tại” để gỡ khỏi khảo sát.'
+            )
+        self.fields['header_image'].widget.attrs['aria-describedby'] = f'{self["header_image"].auto_id}_help'
         self.fields['password'].initial = ''
         # Keep leading blank lines so validation can report the entered line numbers.
         self.fields['whitelist_emails'].strip = False

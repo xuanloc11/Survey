@@ -38,12 +38,15 @@
                     {{ form.header_image.label }}
                 </label>
                 {{ form.header_image }}
-                {% if form.header_image.help_text %}
-                <div class="form-text">{{ form.header_image.help_text }}</div>
-                {% endif %}
-                {% if form.header_image.errors %}
-                <div class="text-danger small">{{ form.header_image.errors }}</div>
-                {% endif %}
+                <div id="{{ form.header_image.auto_id }}_help" class="form-text">
+                    {{ form.header_image.help_text }}
+                    {% if form.is_bound and form.errors %}
+                    <div>Bạn cần chọn lại tệp nếu muốn tải ảnh mới sau khi sửa lỗi biểu mẫu.</div>
+                    {% endif %}
+                    {% if form.header_image.errors %}
+                    <div class="text-danger small">{{ form.header_image.errors }}</div>
+                    {% endif %}
+                </div>
             </div>
 
             {% if survey %}
