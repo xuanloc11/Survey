@@ -95,10 +95,12 @@
                         {{ form.max_responses.label }}
                     </label>
                     {{ form.max_responses }}
-                    <small class="form-text text-muted">Để trống nếu không giới hạn số lượt làm khảo sát</small>
-                    {% if form.max_responses.errors %}
-                    <div class="text-danger small">{{ form.max_responses.errors }}</div>
-                    {% endif %}
+                    <div id="{{ form.max_responses.auto_id }}_help">
+                        <small class="form-text text-muted">{{ form.max_responses.help_text }}</small>
+                        {% if form.max_responses.errors %}
+                        <div class="text-danger small">{{ form.max_responses.errors }}</div>
+                        {% endif %}
+                    </div>
                 </div>
 
                 <div class="col-md-6 mb-3">

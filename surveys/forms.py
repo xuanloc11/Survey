@@ -2,7 +2,7 @@ from django import forms
 from django.utils import timezone
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
-from django.core.validators import ProhibitNullCharactersValidator
+from django.core.validators import MinValueValidator, ProhibitNullCharactersValidator
 from .models import Survey, Question, Response, UserProfile
 
 
@@ -62,6 +62,7 @@ class SurveyForm(forms.ModelForm):
         }
         help_texts = {
             'header_image': 'Chọn một tệp ảnh để làm ảnh tiêu đề (tùy chọn).',
+            'max_responses': 'Để trống để không giới hạn. Nếu đặt giới hạn, nhập số nguyên từ 1 trở lên. Khảo sát tạm dừng nhận phản hồi khi đạt giới hạn.',
             'password': 'Khi tạo, để trống nếu không yêu cầu mật khẩu. Khi sửa, để trống để giữ nguyên hoặc nhập mật khẩu mới để thay đổi.',
             'whitelist_emails': 'Mỗi dòng một địa chỉ email. Chỉ các email trong danh sách được tham gia; để trống để không giới hạn email. Danh sách này không cấp quyền xem hoặc xuất kết quả.',
             'allow_review_response': 'Cho phép người trả lời xem lại câu trả lời của mình sau khi gửi.',
@@ -71,6 +72,23 @@ class SurveyForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        response_limit = self.fields['max_responses']
+        # The model retains zero for legacy rows; new settings require a positive limit.
+        response_limit.min_value = 1
+        response_limit.validators = [
+            validator for validator in response_limit.validators
+            if not isinstance(validator, MinValueValidator)
+        ] + [MinValueValidator(1)]
+        if (
+            not self.instance._state.adding
+            and self.instance.max_responses == 0
+            and self.initial.get('max_responses') == 0
+        ):
+            self.initial['max_responses'] = None
+        response_limit.widget.attrs.update({
+            'min': 1,
+            'aria-describedby': f'{self["max_responses"].auto_id}_help',
+        })
         if self.instance.header_image:
             self.fields['header_image'].help_text = (
                 'Để trống để giữ nguyên ảnh. Chọn ảnh mới để thay hoặc chọn '

@@ -18,7 +18,7 @@ Hệ thống khảo sát xây dựng bằng **Python/Django**: tạo khảo sát
     Danh sách mới hoặc đã sửa được kiểm tra định dạng, chuẩn hóa chữ thường và loại email trùng.
     Whitelist không cấp quyền xem hoặc xuất kết quả; các quyền này theo vai trò cộng tác viên.
   - **One response only** (mỗi người/thiết bị chỉ trả lời 1 lần tùy cấu hình).
-  - **Max responses** (đủ số lượng thì khóa).
+  - **Max responses**: để trống để không giới hạn hoặc đặt số nguyên từ 1 trở lên; tạm dừng nhận phản hồi khi đạt giới hạn.
 - **Chống spam**: Cloudflare Turnstile (áp dụng cho người dùng chưa đăng nhập).
 - **Xem lại phản hồi** (nếu bật) hoặc **gửi email xác nhận** (nếu bật).
 - **Báo cáo**: lọc theo ngày và tài khoản liên kết, phân trang từng phản hồi; thống kê và file **CSV/Excel** dùng chung bộ lọc.

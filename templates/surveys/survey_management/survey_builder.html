@@ -563,10 +563,14 @@
                             </div>
                         </div>
                         <div class="mb-3">
-                            <label for="id_max_responses" class="form-label">Giới hạn số phản hồi</label>
-                            <input type="number" class="form-control" id="id_max_responses" name="max_responses" min="1" placeholder="Ví dụ: 100"
-                                   value="{{ survey.max_responses|default_if_none:'' }}">
-                            <small class="text-muted">Để trống nếu không giới hạn số lượt làm khảo sát</small>
+                            <label for="{{ settings_form.max_responses.id_for_label }}" class="form-label">{{ settings_form.max_responses.label }}</label>
+                            {{ settings_form.max_responses }}
+                            <div id="{{ settings_form.max_responses.auto_id }}_help">
+                                <small class="form-text text-muted">{{ settings_form.max_responses.help_text }}</small>
+                                {% if settings_form.max_responses.errors %}
+                                <div class="text-danger small">{{ settings_form.max_responses.errors }}</div>
+                                {% endif %}
+                            </div>
                         </div>
                         <div class="mb-3">
                             <label for="id_whitelist_emails" class="form-label">Whitelist email (mỗi dòng một email)</label>
