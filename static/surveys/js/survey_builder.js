@@ -748,6 +748,12 @@
         refreshStatus();
     }
 
+    function validateQuestionImageFile(file) {
+        if (file && file.size > 20 * 1024 * 1024) {
+            throw new ApiError('Ảnh vượt quá giới hạn 20 MiB. Vui lòng chọn tệp ảnh nhỏ hơn hoặc bằng 20 MiB.');
+        }
+    }
+
     function saveNewQuestion() {
         return structural(pendingImage ? 'Không thể tải ảnh; câu hỏi đã được tạo, chỉ cần thử tải lại ảnh' : 'Không thể thêm câu hỏi', async () => {
             if (!acceptedNewQuestion) {
@@ -756,6 +762,7 @@
                     const text = document.getElementById('new-question-text').value;
                     if (!text.trim()) throw new ApiError('Vui lòng nhập nội dung câu hỏi hoặc tiêu đề.');
                     const type = modalType === 'question' ? document.getElementById('new-question-type').value : modalType;
+                    if (type === 'image') validateQuestionImageFile(document.getElementById('new-question-image-input').files[0]);
                     const choices = ['single', 'multiple'].includes(type) ? Array.from(document.querySelectorAll('.choice-input-new'), (input) => input.value).filter((value) => value.trim()) : [];
                     const payload = { text, question_type: type, choices, is_required: true, subtitle: modalType === 'question' ? '' : modalEditor ? modalEditor.root.innerHTML : document.getElementById('subtitle-editor').innerHTML, media_url: document.getElementById('new-question-media-link').value };
                     // An unchanged retry keeps its key. Correcting a definite rejection
@@ -784,19 +791,30 @@
             if (pendingImage) {
                 const currentFile = document.getElementById('new-question-image-input').files[0];
                 if (currentFile) pendingImage.file = currentFile;
-                const body = new FormData();
-                body.append('image', pendingImage.file);
-                let data;
-                try { data = await request(`/api/question/${pendingImage.questionId}/upload-image/`, body, true); }
-                catch (error) { addSubmit.textContent = 'Thử tải ảnh lại'; throw new ApiError(`Câu hỏi đã được tạo. Tiêu đề và loại đã cố định; bạn có thể chọn ảnh khác rồi thử tải ảnh lại. ${error.message}`); }
-                const state = states.get(String(pendingImage.questionId));
-                state.saved.media_url = data.url;
-                state.desired.media_url = data.url;
-                const image = element('img', 'img-fluid rounded mb-2');
-                image.src = data.url;
-                image.alt = state.desired.text;
-                state.item.querySelector('.question-header').after(image);
-                pendingImage = null;
+                modalElement.setAttribute('aria-busy', 'true');
+                addSubmit.textContent = 'Đang tải ảnh…';
+                try {
+                    validateQuestionImageFile(pendingImage.file);
+                    const body = new FormData();
+                    body.append('image', pendingImage.file);
+                    const data = await request(`/api/question/${pendingImage.questionId}/upload-image/`, body, true);
+                    if (typeof data.url !== 'string' || !data.url.trim()) {
+                        throw new ApiError('Máy chủ chưa trả về đường dẫn ảnh hợp lệ. Ảnh xem trước chưa được thay đổi.');
+                    }
+                    const state = states.get(String(pendingImage.questionId));
+                    state.saved.media_url = data.url;
+                    state.desired.media_url = data.url;
+                    const image = element('img', 'img-fluid rounded mb-2');
+                    image.src = data.url;
+                    image.alt = state.desired.text;
+                    state.item.querySelector('.question-header').after(image);
+                    pendingImage = null;
+                } catch (error) {
+                    throw new ApiError(`Câu hỏi đã được tạo. Tiêu đề và loại đã cố định; bạn có thể chọn ảnh khác rồi thử tải ảnh lại. ${error.message}`);
+                } finally {
+                    modalElement.setAttribute('aria-busy', 'false');
+                    addSubmit.textContent = pendingImage ? 'Thử tải ảnh lại' : 'Thêm';
+                }
             }
             modalDirty = false;
             acceptedNewQuestion = null;

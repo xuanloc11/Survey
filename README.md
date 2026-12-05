@@ -12,6 +12,7 @@ Hệ thống khảo sát xây dựng bằng **Python/Django**: tạo khảo sát
 - **Xem trước**: chủ khảo sát và người chỉnh sửa có thể thử biểu mẫu nháp, kiểm tra câu trả lời mà không lưu phản hồi hoặc tệp thử nghiệm.
 - **Gửi phản hồi**: kiểm tra câu bắt buộc và lựa chọn ở server, giữ nội dung đã nhập khi có lỗi, hiển thị lỗi tại từng câu hỏi.
 - **Tệp đính kèm**: ảnh/video theo MIME khai báo, tối đa 20 MiB/tệp; lưu phản hồi và tệp cùng giao dịch, dọn tệp đã lưu nếu giao dịch thất bại.
+- **Ảnh câu hỏi**: kiểm tra nội dung ảnh hợp lệ và định dạng được hỗ trợ, tối đa 20 MiB; tải lỗi giữ nguyên ảnh cũ, dọn tệp ảnh vừa lưu nếu cập nhật câu hỏi thất bại.
 - **Giới hạn truy cập**:
   - **Mật khẩu khảo sát** (hash bằng Django).
   - **Whitelist email**: yêu cầu đăng nhập bằng email có trong danh sách, mỗi dòng một địa chỉ.

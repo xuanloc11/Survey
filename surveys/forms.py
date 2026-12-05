@@ -200,6 +200,33 @@ class QuestionForm(forms.ModelForm):
             'is_required': 'Bắt buộc',
         }
 
+
+class QuestionImageField(forms.ImageField):
+    MAX_UPLOAD_SIZE = 20 * 1024 * 1024
+    default_error_messages = {
+        'required': 'Không có file ảnh',
+        'invalid': 'Vui lòng chọn một tệp ảnh hợp lệ.',
+        'missing': 'Không có file ảnh',
+        'empty': 'Tệp ảnh trống. Vui lòng chọn ảnh khác.',
+        'invalid_image': 'Tệp không phải ảnh hợp lệ hoặc ảnh đã hỏng. Vui lòng chọn ảnh khác.',
+        'invalid_extension': 'Định dạng ảnh chưa được hỗ trợ. Vui lòng chọn ảnh khác.',
+        'file_too_large': 'Ảnh vượt quá 20 MiB. Vui lòng chọn ảnh nhỏ hơn.',
+    }
+
+    def to_python(self, data):
+        # Reject oversized files before ImageField reads or decodes their content.
+        uploaded = forms.FileField.to_python(self, data)
+        if uploaded is not None and uploaded.size > self.MAX_UPLOAD_SIZE:
+            raise forms.ValidationError(
+                self.error_messages['file_too_large'], code='file_too_large',
+            )
+        return super().to_python(uploaded)
+
+
+class QuestionImageUploadForm(forms.Form):
+    image = QuestionImageField()
+
+
 class ResponseForm(forms.Form):
     MAX_UPLOAD_SIZE = 20 * 1024 * 1024
     MAX_FILE_NAME_LENGTH = 100

@@ -2,6 +2,7 @@ import hashlib
 import json
 import logging
 from functools import wraps
+from pathlib import Path
 
 from django.shortcuts import get_object_or_404
 from django.contrib.auth.decorators import login_required
@@ -18,6 +19,7 @@ from ..builder_validation import (
     validate_order, validate_question_fields, validate_reorder, validate_request_id,
 )
 from ..models import Survey, Question, QuestionCreationReceipt
+from ..forms import QuestionImageUploadForm
 from ..permissions import get_survey_access
 
 
@@ -207,18 +209,33 @@ def question_image_upload_ajax(request, pk):
     if not get_survey_access(request.user, question.survey).can_edit:
         return _forbidden()
 
-    image_file = request.FILES.get('image')
-    if not image_file:
-        return JsonResponse({'success': False, 'error': 'Không có file ảnh'}, status=400)
+    form = QuestionImageUploadForm(request.POST, request.FILES)
+    if not form.is_valid():
+        errors = {name: list(messages) for name, messages in form.errors.items()}
+        return JsonResponse({
+            'success': False, 'error': errors['image'][0], 'errors': errors,
+        }, status=400)
+    image_file = form.cleaned_data['image']
 
     fs = FileSystemStorage(
-        location=settings.MEDIA_ROOT / 'question_images',
-        base_url=settings.MEDIA_URL + 'question_images/'
+        location=Path(settings.MEDIA_ROOT) / 'question_images',
+        base_url=settings.MEDIA_URL.rstrip('/') + '/question_images/',
     )
-    filename = fs.save(image_file.name, image_file)
-    file_url = fs.url(filename)
-    question.media_url = file_url
-    question.save(update_fields=['media_url'])
+    filename = None
+    try:
+        with transaction.atomic():
+            question = _lock_question(question)
+            filename = fs.save(image_file.name, image_file)
+            file_url = fs.url(filename)
+            question.media_url = file_url
+            question.save(update_fields=['media_url'])
+    except Exception:
+        if filename is not None:
+            try:
+                fs.delete(filename)
+            except Exception:
+                logger.exception('Could not remove failed question image upload')
+        raise
     return JsonResponse({'success': True, 'url': file_url})
 
 

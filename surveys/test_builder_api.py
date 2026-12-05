@@ -1,6 +1,9 @@
 import json
+from io import BytesIO
 from unittest.mock import Mock, patch
 from uuid import UUID, uuid4
+
+from PIL import Image
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -60,6 +63,12 @@ class SurveyBuilderApiTests(TestCase):
         } else question or self.question
         return reverse(f'surveys:{endpoint}', args=[target.pk])
 
+    def image_upload(self):
+        stream = BytesIO()
+        with Image.new('RGB', (2, 2), 'blue') as image:
+            image.save(stream, format='PNG')
+        return SimpleUploadedFile('mock.png', stream.getvalue(), content_type='image/png')
+
     def post(self, endpoint, payload=None, *, survey=None, question=None):
         return self.client.post(
             self.url(endpoint, survey=survey, question=question),
@@ -116,7 +125,7 @@ class SurveyBuilderApiTests(TestCase):
                 self.assert_success(self.client.post(self.url('question_delete_ajax', question=created)))
                 self.assertFalse(Question.objects.filter(pk=created.pk).exists())
                 upload = self.client.post(self.url('question_image_upload_ajax', question=self.image_question), {
-                    'image': SimpleUploadedFile('mock.png', b'mocked image bytes', content_type='image/png'),
+                    'image': self.image_upload(),
                 })
                 self.assert_success(upload)
                 self.image_question.refresh_from_db()

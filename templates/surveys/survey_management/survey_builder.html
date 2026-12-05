@@ -673,7 +673,7 @@
     {% endif %}
 </div>
 
-<div class="modal fade" id="addQuestionModal" tabindex="-1" aria-labelledby="modal-title" aria-hidden="true">
+<div class="modal fade" id="addQuestionModal" tabindex="-1" aria-labelledby="modal-title" aria-hidden="true" aria-busy="false">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
@@ -716,8 +716,9 @@
                     <input type="text" class="form-control" id="new-question-media-link" placeholder="Dán link video (nếu là loại Video)">
                 </div>
                 <div class="mb-3" id="new-question-image-file" style="display:none;">
-                    <label class="form-label">Ảnh từ máy tính</label>
-                    <input type="file" class="form-control" id="new-question-image-input" accept="image/*">
+                    <label class="form-label" for="new-question-image-input">Ảnh từ máy tính</label>
+                    <input type="file" class="form-control" id="new-question-image-input" accept="image/*" aria-describedby="new-question-image-help">
+                    <small class="form-text text-muted" id="new-question-image-help">Chọn một tệp ảnh hợp lệ, tối đa 20 MiB. Hệ thống sẽ kiểm tra tệp khi tải lên.</small>
                 </div>
                 <div id="new-question-choices" style="display: none;">
                     <label class="form-label">Lựa chọn</label>
