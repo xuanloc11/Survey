@@ -201,6 +201,22 @@ class QuestionForm(forms.ModelForm):
             'is_required': 'Bắt buộc',
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        content_types = {'section', 'description', 'image', 'video'}
+        # Keep each model value distinct and let BoundField select the saved type.
+        self.fields['question_type'].choices = [
+            ('', 'Chọn loại câu hỏi'),
+            ('Câu hỏi', [
+                (value, label) for value, label in Question.QUESTION_TYPES
+                if value not in content_types
+            ]),
+            ('Nội dung', [
+                (value, label) for value, label in Question.QUESTION_TYPES
+                if value in content_types
+            ]),
+        ]
+
 
 class ChoiceForm(forms.Form):
     text = forms.CharField(
